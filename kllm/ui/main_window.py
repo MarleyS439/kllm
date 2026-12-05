@@ -1,6 +1,8 @@
+# SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 """
 Main Window for KLLM — Native KDE Plasma Ollama & Llamafile Chat Studio.
 """
+import html
 import os
 from datetime import datetime
 from typing import Any, Dict, List
@@ -25,13 +27,22 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core.models import SYSTEM_PRESETS, ChatMessage, Conversation
-from core.providers import check_llamafile_server
-from core.storage import StorageManager
-from core.workers import ChatStreamWorker, LlamafileProcessManager, ModelListWorker
-from ui.chat_view import ChatView, MessageCard
-from ui.sidebar import Sidebar
-from ui.theme import breeze_icon, create_tool_button
+from kllm import HOMEPAGE, __version__
+from kllm.core.models import (
+    SYSTEM_PRESETS,
+    ChatMessage,
+    Conversation,
+    match_preset,
+    preset_prompt,
+)
+from kllm.core.storage import conversations_file, settings_file
+from kllm.i18n import _
+from kllm.core.providers import check_llamafile_server
+from kllm.core.storage import StorageManager
+from kllm.core.workers import ChatStreamWorker, LlamafileProcessManager, ModelListWorker
+from kllm.ui.chat_view import ChatView, MessageCard
+from kllm.ui.sidebar import Sidebar
+from kllm.ui.theme import breeze_icon, create_tool_button
 
 
 class PromptInput(QPlainTextEdit):
@@ -48,7 +59,7 @@ class PromptInput(QPlainTextEdit):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("KLLM — Chat IA Local para KDE Plasma")
+        self.setWindowTitle(_("KLLM — Local AI Chat for KDE Plasma"))
         self.resize(1320, 840)
 
         self.settings: Dict[str, Any] = StorageManager.load_settings()
@@ -68,6 +79,7 @@ class MainWindow(QMainWindow):
         self.llama_manager = LlamafileProcessManager(self)
         self.llama_manager.status_changed.connect(self._on_llama_status_changed)
         self.llama_manager.log_line.connect(self._on_llama_log_line)
+        self.llama_manager.crashed.connect(self._on_llama_crashed)
         self._llama_logs: List[str] = []
 
         self._llama_poll_timer = QTimer(self)
@@ -86,49 +98,49 @@ class MainWindow(QMainWindow):
         # Menus
         menubar = self.menuBar()
 
-        file_menu = menubar.addMenu("&Arquivo")
-        new_chat_act = QAction(breeze_icon("document-new"), "&Nova Conversa", self)
+        file_menu = menubar.addMenu(_("&File"))
+        new_chat_act = QAction(breeze_icon("document-new"), _("&New Chat"), self)
         new_chat_act.setShortcut("Ctrl+N")
         new_chat_act.triggered.connect(self._new_conversation)
         file_menu.addAction(new_chat_act)
 
-        export_act = QAction(breeze_icon("document-export"), "&Exportar Conversa (Markdown)...", self)
+        export_act = QAction(breeze_icon("document-export"), _("&Export Chat (Markdown)..."), self)
         export_act.setShortcut("Ctrl+Shift+E")
         export_act.triggered.connect(lambda: self._export_markdown(self.active_conv.id))
         file_menu.addAction(export_act)
 
         file_menu.addSeparator()
-        quit_act = QAction(breeze_icon("application-exit"), "&Sair", self)
+        quit_act = QAction(breeze_icon("application-exit"), _("&Quit"), self)
         quit_act.setShortcut("Ctrl+Q")
         quit_act.triggered.connect(self.close)
         file_menu.addAction(quit_act)
 
-        view_menu = menubar.addMenu("&Exibir")
-        self.toggle_sidebar_act = QAction(breeze_icon("view-left-close"), "Mostrar/Ocultar &Conversas", self)
+        view_menu = menubar.addMenu(_("&View"))
+        self.toggle_sidebar_act = QAction(breeze_icon("view-left-close"), _("Show &Chats Sidebar"), self)
         self.toggle_sidebar_act.setCheckable(True)
         self.toggle_sidebar_act.setChecked(True)
         self.toggle_sidebar_act.setShortcut("Ctrl+B")
         self.toggle_sidebar_act.triggered.connect(lambda vis: self.sidebar.setVisible(vis))
         view_menu.addAction(self.toggle_sidebar_act)
 
-        self.toggle_params_act = QAction(breeze_icon("configure"), "&Parâmetros do Modelo", self)
+        self.toggle_params_act = QAction(breeze_icon("configure"), _("Model &Parameters"), self)
         self.toggle_params_act.setCheckable(True)
         self.toggle_params_act.setShortcut("Ctrl+P")
         self.toggle_params_act.triggered.connect(self._toggle_params_drawer)
         view_menu.addAction(self.toggle_params_act)
 
-        models_menu = menubar.addMenu("&Modelos")
-        refresh_act = QAction(breeze_icon("view-refresh"), "&Atualizar Ollama e Llamafiles", self)
+        models_menu = menubar.addMenu(_("&Models"))
+        refresh_act = QAction(breeze_icon("view-refresh"), _("&Refresh Ollama and Llamafiles"), self)
         refresh_act.setShortcut("F5")
         refresh_act.triggered.connect(self.refresh_models)
         models_menu.addAction(refresh_act)
 
-        add_llama_act = QAction(breeze_icon("document-open"), "Adicionar &Llamafile...", self)
+        add_llama_act = QAction(breeze_icon("document-open"), _("Add &Llamafile..."), self)
         add_llama_act.triggered.connect(self._pick_llamafile)
         models_menu.addAction(add_llama_act)
 
-        help_menu = menubar.addMenu("Aj&uda")
-        about_act = QAction(breeze_icon("help-about"), "&Sobre o KLLM", self)
+        help_menu = menubar.addMenu(_("&Help"))
+        about_act = QAction(breeze_icon("help-about"), _("&About KLLM"), self)
         about_act.triggered.connect(self._show_about)
         help_menu.addAction(about_act)
 
@@ -155,47 +167,47 @@ class MainWindow(QMainWindow):
         top_bar = QHBoxLayout()
         top_bar.setSpacing(6)
 
-        top_bar.addWidget(QLabel("Motor:"))
+        top_bar.addWidget(QLabel(_("Engine:")))
         self.provider_combo = QComboBox()
         self.provider_combo.addItem(breeze_icon("network-server"), "Ollama", "ollama")
         self.provider_combo.addItem(breeze_icon("system-run"), "Llamafile", "llamafile")
         self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
         top_bar.addWidget(self.provider_combo)
 
-        top_bar.addWidget(QLabel("Modelo:"))
+        top_bar.addWidget(QLabel(_("Model:")))
         self.model_combo = QComboBox()
         self.model_combo.setMinimumWidth(240)
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
         top_bar.addWidget(self.model_combo, stretch=1)
 
-        self.refresh_btn = create_tool_button("view-refresh", "Atualizar lista de modelos (F5)")
+        self.refresh_btn = create_tool_button("view-refresh", _("Refresh model list (F5)"))
         self.refresh_btn.clicked.connect(self.refresh_models)
         top_bar.addWidget(self.refresh_btn)
 
         self.llama_start_btn = create_tool_button(
-            "system-run", "Iniciar servidor Llamafile selecionado", text="Iniciar"
+            "system-run", _("Start the selected Llamafile server"), text=_("Start")
         )
         self.llama_start_btn.clicked.connect(self._toggle_llamafile_server)
         self.llama_start_btn.setVisible(False)
         top_bar.addWidget(self.llama_start_btn)
 
         self.llama_add_btn = create_tool_button(
-            "document-open", "Adicionar arquivo .llamafile do computador"
+            "document-open", _("Add a .llamafile from this computer")
         )
         self.llama_add_btn.clicked.connect(self._pick_llamafile)
         self.llama_add_btn.setVisible(False)
         top_bar.addWidget(self.llama_add_btn)
 
-        top_bar.addWidget(QLabel("Perfil:"))
+        top_bar.addWidget(QLabel(_("Profile:")))
         self.preset_combo = QComboBox()
-        for name in SYSTEM_PRESETS:
-            self.preset_combo.addItem(name)
-        self.preset_combo.addItem("Personalizado")
-        self.preset_combo.currentTextChanged.connect(self._on_preset_changed)
+        for preset_id, name, _prompt in SYSTEM_PRESETS:
+            self.preset_combo.addItem(_(name), preset_id)
+        self.preset_combo.addItem(_("Custom"), "")
+        self.preset_combo.currentIndexChanged.connect(self._on_preset_changed)
         top_bar.addWidget(self.preset_combo)
 
         self.config_btn = create_tool_button(
-            "configure", "Parâmetros do modelo e conexões (Ctrl+P)", checkable=True
+            "configure", _("Model parameters and connections (Ctrl+P)"), checkable=True
         )
         self.config_btn.toggled.connect(self._toggle_params_drawer)
         top_bar.addWidget(self.config_btn)
@@ -210,19 +222,19 @@ class MainWindow(QMainWindow):
         params_layout.setSpacing(6)
 
         row1 = QHBoxLayout()
-        row1.addWidget(QLabel("Ollama URL:"))
+        row1.addWidget(QLabel(_("Ollama URL:")))
         self.ollama_url_edit = QLineEdit(self.settings.get("ollama_url", "http://localhost:11434"))
         self.ollama_url_edit.editingFinished.connect(self._save_settings)
         row1.addWidget(self.ollama_url_edit, stretch=1)
 
-        row1.addWidget(QLabel("Porta Llamafile:"))
+        row1.addWidget(QLabel(_("Llamafile port:")))
         self.llama_port_spin = QSpinBox()
         self.llama_port_spin.setRange(1024, 65535)
         self.llama_port_spin.setValue(int(self.settings.get("llamafile_port", 8080)))
         self.llama_port_spin.valueChanged.connect(self._save_settings)
         row1.addWidget(self.llama_port_spin)
 
-        row1.addWidget(QLabel("Temperatura:"))
+        row1.addWidget(QLabel(_("Temperature:")))
         self.temp_spin = QDoubleSpinBox()
         self.temp_spin.setRange(0.0, 2.0)
         self.temp_spin.setSingleStep(0.1)
@@ -230,7 +242,7 @@ class MainWindow(QMainWindow):
         self.temp_spin.valueChanged.connect(self._on_params_changed)
         row1.addWidget(self.temp_spin)
 
-        row1.addWidget(QLabel("Max Tokens:"))
+        row1.addWidget(QLabel(_("Max tokens:")))
         self.max_tokens_spin = QSpinBox()
         self.max_tokens_spin.setRange(128, 32768)
         self.max_tokens_spin.setSingleStep(256)
@@ -239,7 +251,7 @@ class MainWindow(QMainWindow):
         row1.addWidget(self.max_tokens_spin)
         params_layout.addLayout(row1)
 
-        params_layout.addWidget(QLabel("System Prompt:"))
+        params_layout.addWidget(QLabel(_("System prompt:")))
         self.sys_prompt_edit = QPlainTextEdit(self.active_conv.system_prompt)
         self.sys_prompt_edit.setFixedHeight(64)
         self.sys_prompt_edit.textChanged.connect(self._on_sys_prompt_edited)
@@ -262,27 +274,30 @@ class MainWindow(QMainWindow):
 
         self.prompt_edit = PromptInput()
         self.prompt_edit.setPlaceholderText(
-            "Digite sua pergunta, peça geração de código ou cole um erro... (Enter envia, Shift+Enter quebra linha)"
+            _(
+                "Ask a question, request code or paste an error... "
+                "(Enter sends, Shift+Enter adds a new line)"
+            )
         )
         self.prompt_edit.setFixedHeight(86)
         self.prompt_edit.send_triggered.connect(self._send_message)
         comp_layout.addWidget(self.prompt_edit)
 
         comp_actions = QHBoxLayout()
-        self.attach_btn = QPushButton("Anexar Código / Arquivo")
+        self.attach_btn = QPushButton(_("Attach Code / File"))
         self.attach_btn.setIcon(breeze_icon("mail-attachment", "document-open"))
         self.attach_btn.clicked.connect(self._attach_file)
         comp_actions.addWidget(self.attach_btn)
 
         comp_actions.addStretch()
 
-        self.stop_btn = QPushButton("Parar")
+        self.stop_btn = QPushButton(_("Stop"))
         self.stop_btn.setIcon(breeze_icon("process-stop", "dialog-cancel"))
         self.stop_btn.setVisible(False)
         self.stop_btn.clicked.connect(self._stop_streaming)
         comp_actions.addWidget(self.stop_btn)
 
-        self.send_btn = QPushButton("Enviar")
+        self.send_btn = QPushButton(_("Send"))
         self.send_btn.setIcon(breeze_icon("document-send", "media-playback-start"))
         self.send_btn.setMinimumWidth(100)
         self.send_btn.clicked.connect(self._send_message)
@@ -295,7 +310,7 @@ class MainWindow(QMainWindow):
         self.main_splitter.setSizes([240, 1080])
         self.setCentralWidget(self.main_splitter)
 
-        self.statusBar().showMessage("Pronto")
+        self.statusBar().showMessage(_("Ready"))
 
     def _toggle_params_drawer(self, checked: bool):
         self.params_frame.setVisible(checked)
@@ -312,7 +327,7 @@ class MainWindow(QMainWindow):
         llama_url = f"http://127.0.0.1:{llama_port}"
         extra = self.settings.get("llamafile_paths", [])
 
-        self.statusBar().showMessage("Buscando modelos Ollama e llamafiles...", 2000)
+        self.statusBar().showMessage(_("Looking for Ollama models and llamafiles..."), 2000)
         self._model_worker = ModelListWorker(ollama_url, llama_url, extra)
         self._model_worker.models_loaded.connect(self._on_models_loaded)
         self._model_worker.error.connect(lambda err: self.statusBar().showMessage(err, 4000))
@@ -326,10 +341,12 @@ class MainWindow(QMainWindow):
 
         o_count = len(ollama_models)
         l_count = len(llamafiles)
-        srv_txt = " | Llamafile ativo" if server_info.get("online") else ""
-        self.statusBar().showMessage(
-            f"Ollama: {o_count} modelo(s) | Llamafiles encontrados: {l_count}{srv_txt}", 4000
+        text = _("Ollama models: {ollama} | Llamafiles found: {llamafiles}").format(
+            ollama=o_count, llamafiles=l_count
         )
+        if server_info.get("online"):
+            text += " | " + _("Llamafile server running")
+        self.statusBar().showMessage(text, 4000)
 
     def _populate_model_combo(self):
         provider = self.provider_combo.currentData()
@@ -346,7 +363,7 @@ class MainWindow(QMainWindow):
         if not is_llama:
             ico = breeze_icon("network-server")
             if not self.ollama_models:
-                self.model_combo.addItem("Nenhum modelo Ollama encontrado", "")
+                self.model_combo.addItem(_("No Ollama models found"), "")
             for i, m in enumerate(self.ollama_models):
                 name = m["name"]
                 meta = f" ({m['param_size']}, {m['size_gb']} GB)" if m.get("param_size") else ""
@@ -356,10 +373,10 @@ class MainWindow(QMainWindow):
         else:
             ico = breeze_icon("system-run")
             if self.llamafile_server_info.get("online"):
-                srv_models = self.llamafile_server_info.get("models") or ["llamafile-ativo"]
+                srv_models = self.llamafile_server_info.get("models") or ["llamafile"]
                 for m_name in srv_models:
                     self.model_combo.addItem(
-                        breeze_icon("dialog-ok-apply"), f"[Ativo] {m_name}", f"server:{m_name}"
+                        breeze_icon("dialog-ok-apply"), _("[Running] {model}").format(model=m_name), f"server:{m_name}"
                     )
             for i, lf in enumerate(self.llamafiles):
                 label = f"{lf['name']} ({lf['size_mb']} MB)"
@@ -367,7 +384,7 @@ class MainWindow(QMainWindow):
                 if lf["path"] == target_model or lf["name"] == target_model:
                     selected_idx = self.model_combo.count() - 1
             if self.model_combo.count() == 0:
-                self.model_combo.addItem("Nenhum .llamafile encontrado (clique para adicionar)", "")
+                self.model_combo.addItem(_("No .llamafile found (use the Add button)"), "")
 
         self.model_combo.setCurrentIndex(selected_idx)
         self.model_combo.blockSignals(False)
@@ -409,21 +426,24 @@ class MainWindow(QMainWindow):
     def _on_llama_status_changed(self, running: bool, message: str):
         self.statusBar().showMessage(message, 5000)
         if running:
-            self.llama_start_btn.setText("Parar")
+            self.llama_start_btn.setText(_("Stop"))
             self.llama_start_btn.setIcon(breeze_icon("process-stop"))
             self._llama_poll_timer.start()
         else:
             self._llama_poll_timer.stop()
-            self.llama_start_btn.setText("Iniciar")
+            self.llama_start_btn.setText(_("Start"))
             self.llama_start_btn.setIcon(breeze_icon("system-run"))
             self.llamafile_server_info = {"online": False, "loading": False, "models": []}
-            if "encerrado" in message.lower() and "código 0" not in message.lower() and self._llama_logs:
-                tail = "\n".join(self._llama_logs[-10:])
-                QMessageBox.warning(
-                    self,
-                    "Llamafile Encerrado",
-                    f"{message}\n\nÚltimas linhas do log:\n{tail}",
-                )
+            self._populate_model_combo()
+
+    def _on_llama_crashed(self, exit_code: int):
+        tail = "\n".join(self._llama_logs[-10:])
+        text = _("The Llamafile server stopped unexpectedly (exit code {code}).").format(
+            code=exit_code
+        )
+        if tail:
+            text += "\n\n" + _("Last lines of the log:") + "\n" + tail
+        QMessageBox.warning(self, _("Llamafile Stopped"), text)
 
     def _on_llama_log_line(self, line: str):
         self._llama_logs.append(line)
@@ -443,18 +463,18 @@ class MainWindow(QMainWindow):
             self._llama_poll_timer.stop()
             self._populate_model_combo()
             self.statusBar().showMessage(
-                f"Servidor Llamafile pronto na porta {self.llama_port_spin.value()}!",
+                _("Llamafile server ready on port {port}.").format(port=self.llama_port_spin.value()),
                 4000,
             )
         elif info.get("loading"):
-            self.statusBar().showMessage("Llamafile carregando modelo na memória...", 2000)
+            self.statusBar().showMessage(_("Llamafile is loading the model into memory..."), 2000)
 
     def _pick_llamafile(self):
-        path, _ = QFileDialog.getOpenFileName(
+        path, _selected_filter = QFileDialog.getOpenFileName(
             self,
-            "Selecionar Executável Llamafile",
+            _("Select a Llamafile"),
             os.path.expanduser("~"),
-            "Llamafiles (*.llamafile);;Todos os arquivos (*)",
+            _("Llamafiles (*.llamafile);;All files (*)"),
         )
         if path:
             paths = self.settings.get("llamafile_paths", [])
@@ -466,21 +486,26 @@ class MainWindow(QMainWindow):
             self.active_conv.model = path
             self.refresh_models()
 
-    def _on_preset_changed(self, preset_name: str):
-        if preset_name in SYSTEM_PRESETS:
+    def _on_preset_changed(self, _index: int):
+        preset_id = self.preset_combo.currentData()
+        if preset_id:
+            prompt = preset_prompt(preset_id)
             self.sys_prompt_edit.blockSignals(True)
-            self.sys_prompt_edit.setPlainText(SYSTEM_PRESETS[preset_name])
+            self.sys_prompt_edit.setPlainText(prompt)
             self.sys_prompt_edit.blockSignals(False)
-            self.active_conv.system_prompt = SYSTEM_PRESETS[preset_name]
+            self.active_conv.system_prompt = prompt
             self._save_all()
+
+    def _sync_preset_combo(self, prompt: str):
+        idx = self.preset_combo.findData(match_preset(prompt) or "")
+        self.preset_combo.blockSignals(True)
+        self.preset_combo.setCurrentIndex(max(idx, 0))
+        self.preset_combo.blockSignals(False)
 
     def _on_sys_prompt_edited(self):
         txt = self.sys_prompt_edit.toPlainText()
         self.active_conv.system_prompt = txt
-        matched = next((k for k, v in SYSTEM_PRESETS.items() if v == txt), "Personalizado")
-        self.preset_combo.blockSignals(True)
-        self.preset_combo.setCurrentText(matched)
-        self.preset_combo.blockSignals(False)
+        self._sync_preset_combo(txt)
         self._save_all()
 
     def _on_params_changed(self):
@@ -495,11 +520,11 @@ class MainWindow(QMainWindow):
         StorageManager.save_settings(self.settings)
 
     def _attach_file(self):
-        path, _ = QFileDialog.getOpenFileName(
+        path, _selected_filter = QFileDialog.getOpenFileName(
             self,
-            "Anexar Código ou Texto",
+            _("Attach Code or Text"),
             os.path.expanduser("~"),
-            "Todos os arquivos (*)",
+            _("All files (*)"),
         )
         if not path:
             return
@@ -508,11 +533,11 @@ class MainWindow(QMainWindow):
                 content = f.read(60000)
             ext = os.path.splitext(path)[1].lstrip(".")
             fname = os.path.basename(path)
-            snippet = f"\nArquivo `{fname}`:\n```{ext}\n{content}\n```\n"
+            snippet = "\n" + _("File `{name}`:").format(name=fname) + f"\n```{ext}\n{content}\n```\n"
             self.prompt_edit.insertPlainText(snippet)
             self.prompt_edit.setFocus()
         except Exception as e:
-            QMessageBox.warning(self, "Erro ao Ler Arquivo", str(e))
+            QMessageBox.warning(self, _("Could Not Read File"), str(e))
 
     def _send_message(self):
         if self._stream_worker and self._stream_worker.isRunning():
@@ -526,8 +551,8 @@ class MainWindow(QMainWindow):
         if not model_data:
             QMessageBox.warning(
                 self,
-                "Modelo não selecionado",
-                "Selecione um modelo Ollama ou inicie um Llamafile antes de enviar.",
+                _("No Model Selected"),
+                _("Choose an Ollama model or start a Llamafile before sending."),
             )
             return
 
@@ -539,15 +564,17 @@ class MainWindow(QMainWindow):
                 if self.llama_manager.is_running():
                     QMessageBox.information(
                         self,
-                        "Carregando Llamafile",
-                        "O servidor Llamafile já foi iniciado e ainda está carregando o modelo.\n"
-                        "Aguarde alguns segundos até a barra de status indicar que está pronto.",
+                        _("Loading Llamafile"),
+                        _(
+                            "The Llamafile server has started and is still loading the model.\n"
+                            "Wait a few seconds until the status bar says it is ready."
+                        ),
                     )
                 else:
                     QMessageBox.information(
                         self,
-                        "Iniciar Llamafile",
-                        "Clique em 'Iniciar' na barra superior para subir o servidor do Llamafile selecionado.",
+                        _("Start Llamafile"),
+                        _("Click \u201cStart\u201d in the top bar to start the selected Llamafile server."),
                     )
                 return
 
@@ -640,17 +667,19 @@ class MainWindow(QMainWindow):
         self._set_generating(False)
         self._save_all()
         self.statusBar().showMessage(
-            f"Concluído ({stats.get('eval_count', 0)} tokens, {stats.get('tokens_per_sec', 0)} tok/s)",
+            _("Done ({count} tokens, {speed} tok/s)").format(
+                count=stats.get("eval_count", 0), speed=stats.get("tokens_per_sec", 0)
+            ),
             4000,
         )
 
     def _on_stream_error(self, err: str):
         self._render_timer.stop()
         if self._active_card:
-            err_text = self._stream_buffer + f"\n\n> **Erro:** {err}"
+            err_text = self._stream_buffer + "\n\n> **" + _("Error:") + f"** {err}"
             self._active_card.set_content(err_text)
         self._set_generating(False)
-        self.statusBar().showMessage(f"Erro: {err}", 5000)
+        self.statusBar().showMessage(_("Error: {error}").format(error=err), 5000)
 
     def _stop_streaming(self):
         if self._stream_worker and self._stream_worker.isRunning():
@@ -660,7 +689,7 @@ class MainWindow(QMainWindow):
                 self._active_card.set_content(self._stream_buffer)
             self._set_generating(False)
             self._save_all()
-            self.statusBar().showMessage("Geração interrompida", 3000)
+            self.statusBar().showMessage(_("Generation stopped"), 3000)
 
     def _set_generating(self, active: bool):
         self.send_btn.setVisible(not active)
@@ -686,6 +715,7 @@ class MainWindow(QMainWindow):
         self.sys_prompt_edit.blockSignals(True)
         self.sys_prompt_edit.setPlainText(conv.system_prompt)
         self.sys_prompt_edit.blockSignals(False)
+        self._sync_preset_combo(conv.system_prompt)
 
         self._populate_model_combo()
         self.chat_view.load_messages(conv.messages)
@@ -693,7 +723,6 @@ class MainWindow(QMainWindow):
 
     def _new_conversation(self):
         conv = Conversation(
-            title="Nova Conversa",
             provider=self.provider_combo.currentData() or "ollama",
             model=self.model_combo.currentData() or "",
             temperature=self.temp_spin.value(),
@@ -721,47 +750,63 @@ class MainWindow(QMainWindow):
     def _on_conv_deleted(self, conv_id: str):
         self.conversations = [c for c in self.conversations if c.id != conv_id]
         if not self.conversations:
-            self.conversations.append(Conversation(title="Nova Conversa"))
+            self.conversations.append(Conversation())
         if self.active_conv.id == conv_id:
             self._load_conversation(self.conversations[0])
         else:
             self.sidebar.set_conversations(self.conversations, self.active_conv.id)
         self._save_all()
 
+    @staticmethod
+    def _export_file_name(title: str) -> str:
+        safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in title[:30]).strip("._")
+        return f"{safe or 'kllm-chat'}.md"
+
     def _export_markdown(self, conv_id: str):
         conv = next((c for c in self.conversations if c.id == conv_id), self.active_conv)
-        path, _ = QFileDialog.getSaveFileName(
+        path, _selected_filter = QFileDialog.getSaveFileName(
             self,
-            "Exportar Conversa para Markdown",
-            os.path.expanduser(f"~/{conv.title[:30].replace(' ', '_')}.md"),
-            "Markdown (*.md)",
+            _("Export Chat to Markdown"),
+            os.path.join(os.path.expanduser("~"), self._export_file_name(conv.title)),
+            _("Markdown (*.md)"),
         )
         if not path:
             return
         lines = [f"# {conv.title}\n"]
         for m in conv.messages:
-            role_name = "Usuário" if m.role == "user" else f"KLLM ({m.model})"
+            role_name = _("You") if m.role == "user" else f"KLLM ({m.model})"
             lines.append(f"## {role_name}\n\n{m.content}\n")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("\n---\n".join(lines))
-        self.statusBar().showMessage(f"Exportado para {path}", 3000)
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n---\n".join(lines))
+        except OSError as e:
+            QMessageBox.warning(self, _("Could Not Export Chat"), str(e))
+            return
+        self.statusBar().showMessage(_("Exported to {path}").format(path=path), 3000)
 
     def _save_all(self):
         StorageManager.save_conversations(self.conversations)
         self._save_settings()
 
     def _show_about(self):
+        features = [
+            _("Streaming chat with local <b>Ollama</b> models"),
+            _("Finds, starts and chats with local <b>Llamafiles</b>"),
+            _("Markdown with syntax-highlighted code blocks and one-click copy"),
+            _("Follows the Breeze Light and Breeze Dark color schemes"),
+        ]
+        items = "".join(f"<li>{f}</li>" for f in features)
         QMessageBox.about(
             self,
-            "Sobre o KLLM",
-            "<h3>KLLM</h3>"
-            "<p>Cliente de chat e geração de código com LLMs locais para <b>KDE Plasma</b>.</p>"
-            "<ul>"
-            "<li>Suporte nativo à API streaming do <b>Ollama</b></li>"
-            "<li>Descoberta, execução e chat com <b>Llamafiles</b> locais</li>"
-            "<li>Renderização Markdown com syntax highlighting (Pygments) e cópia rápida de código</li>"
-            "<li>Integração total com Breeze Light / Dark</li>"
-            "</ul>",
+            _("About KLLM"),
+            f"<h3>KLLM {__version__}</h3>"
+            f"<p>{_('Chat and code generation with local AI models for <b>KDE Plasma</b>.')}</p>"
+            f"<ul>{items}</ul>"
+            f"<p>{_('Chats are saved only on this computer, in:')}<br/>"
+            f"<code>{html.escape(conversations_file())}</code><br/>"
+            f"{_('Settings:')} <code>{html.escape(settings_file())}</code></p>"
+            f"<p>{_('Copyright © 2026 MarleyS439. Proprietary software, free to use.')}<br/>"
+            f'<a href="{HOMEPAGE}">{HOMEPAGE}</a></p>',
         )
 
     def closeEvent(self, event):

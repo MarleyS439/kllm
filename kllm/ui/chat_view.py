@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 """
 Chat timeline view with Breeze-styled message cards and Pygments code highlighting.
 """
@@ -17,9 +18,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core.markdown_render import extract_code_blocks, render_markdown_html
-from core.models import ChatMessage
-from ui.theme import (
+from kllm.core.markdown_render import extract_code_blocks, render_markdown_html
+from kllm.core.models import ChatMessage
+from kllm.i18n import _
+from kllm.ui.theme import (
     breeze_icon,
     create_tool_button,
     get_badge_stylesheet,
@@ -92,7 +94,7 @@ class MessageCard(QFrame):
         icon_lbl.setPixmap(breeze_icon(ico_name).pixmap(16, 16))
         header.addWidget(icon_lbl)
 
-        role_lbl = QLabel("Você" if is_user else "KLLM")
+        role_lbl = QLabel(_("You") if is_user else "KLLM")
         font = role_lbl.font()
         font.setBold(True)
         role_lbl.setFont(font)
@@ -125,21 +127,21 @@ class MessageCard(QFrame):
 
         # Action buttons
         self.copy_code_btn = create_tool_button(
-            "format-text-code", "Copiar bloco de código", text="Código", size=22, icon_size=14
+            "format-text-code", _("Copy code block"), text=_("Code"), size=22, icon_size=14
         )
         self.copy_code_btn.clicked.connect(self._copy_code)
         self.copy_code_btn.setVisible(False)
         header.addWidget(self.copy_code_btn)
 
         self.copy_btn = create_tool_button(
-            "edit-copy", "Copiar mensagem completa", size=22, icon_size=14
+            "edit-copy", _("Copy whole message"), size=22, icon_size=14
         )
         self.copy_btn.clicked.connect(self._copy_all)
         header.addWidget(self.copy_btn)
 
         if not is_user and self._is_last_assistant:
             regen_btn = create_tool_button(
-                "view-refresh", "Regenerar resposta", size=22, icon_size=14
+                "view-refresh", _("Regenerate response"), size=22, icon_size=14
             )
             regen_btn.clicked.connect(self.regenerate_requested.emit)
             header.addWidget(regen_btn)
@@ -161,7 +163,9 @@ class MessageCard(QFrame):
 
     def set_stats(self, tok_s: float, eval_count: int):
         if tok_s > 0:
-            self.speed_lbl.setText(f"{tok_s:.1f} tok/s ({eval_count} tok)")
+            self.speed_lbl.setText(
+                _("{speed} tok/s ({count} tokens)").format(speed=f"{tok_s:.1f}", count=eval_count)
+            )
             self.speed_pill.setVisible(True)
 
     def _copy_all(self):
@@ -183,11 +187,13 @@ class MessageCard(QFrame):
 
         menu = QMenu(self)
         for idx, (lang, code) in enumerate(blocks, start=1):
-            label = f"Bloco {idx}: {lang or 'texto'} ({len(code.splitlines())} linhas)"
+            label = _("Block {number}: {language} ({lines} lines)").format(
+                number=idx, language=lang or _("text"), lines=len(code.splitlines())
+            )
             menu.addAction(
                 breeze_icon("format-text-code"),
                 label,
-                lambda _=False, c=code: QApplication.clipboard().setText(c),
+                lambda _checked=False, c=code: QApplication.clipboard().setText(c),
             )
         menu.exec(self.copy_code_btn.mapToGlobal(self.copy_code_btn.rect().bottomLeft()))
 
@@ -211,8 +217,10 @@ class ChatView(QScrollArea):
 
         # Empty state label
         self.empty_label = QLabel(
-            "Selecione um modelo Ollama ou Llamafile acima e envie sua mensagem.\n"
-            "Dica: use Enter para enviar, Shift+Enter para nova linha, ou anexe arquivos de código."
+            _(
+                "Choose an Ollama model or a Llamafile above and send your message.\n"
+                "Tip: Enter sends, Shift+Enter adds a new line, and you can attach code files."
+            )
         )
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_label.setWordWrap(True)

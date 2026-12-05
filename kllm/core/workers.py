@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 """
 Background QThread workers and QProcess manager for KLLM.
 """
@@ -8,7 +9,8 @@ from typing import Dict, List, Any
 import requests
 from PyQt6.QtCore import QThread, QObject, QProcess, pyqtSignal
 
-from core.providers import (
+from kllm.i18n import _
+from kllm.core.providers import (
     list_ollama_models,
     discover_llamafiles,
     check_llamafile_server,
@@ -38,7 +40,11 @@ class ModelListWorker(QThread):
         server_info = check_llamafile_server(self.llamafile_url)
         self.models_loaded.emit(ollama_models, llamafiles, server_info)
         if ollama_err and not server_info.get("online"):
-            self.error.emit(f"Ollama indisponível em {self.ollama_url}: {ollama_err}")
+            self.error.emit(
+                _("Ollama is not available at {url}: {error}").format(
+                    url=self.ollama_url, error=ollama_err
+                )
+            )
 
 
 class ChatStreamWorker(QThread):
@@ -69,7 +75,6 @@ class ChatStreamWorker(QThread):
 
     def run(self):
         start_t = time.monotonic()
-        token_count = 0
         try:
             if self.provider == "ollama":
                 stats = self._run_ollama(start_t)
@@ -172,6 +177,7 @@ class ChatStreamWorker(QThread):
 class LlamafileProcessManager(QObject):
     status_changed = pyqtSignal(bool, str)  # running, message
     log_line = pyqtSignal(str)
+    crashed = pyqtSignal(int)  # exit code, when the server stops without being asked to
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -181,6 +187,7 @@ class LlamafileProcessManager(QObject):
         self.process.finished.connect(self._on_finished)
         self.process.errorOccurred.connect(self._on_error)
         self.current_path = ""
+        self._stopping = False
 
     def is_running(self) -> bool:
         return self.process.state() != QProcess.ProcessState.NotRunning
@@ -190,7 +197,7 @@ class LlamafileProcessManager(QObject):
             self.stop_llamafile()
 
         if not os.path.isfile(path):
-            self.status_changed.emit(False, f"Arquivo não encontrado: {path}")
+            self.status_changed.emit(False, _("File not found: {path}").format(path=path))
             return
 
         info = inspect_llamafile_format(path)
@@ -199,17 +206,19 @@ class LlamafileProcessManager(QObject):
             if kind == "pe":
                 self.status_changed.emit(
                     False,
-                    "Arquivo é um executável Windows (MZ) sem cabeçalho APE válido.",
+                    _("The file is a Windows executable (MZ) without a valid APE header."),
                 )
             else:
                 self.status_changed.emit(
                     False,
-                    f"Formato inválido para Llamafile ({info.get('error', kind)}).",
+                    _("Not a valid Llamafile ({reason}).").format(reason=info.get("error", kind)),
                 )
             return
 
         server_args = ["--server", "--nobrowser", "--port", str(port)]
         self.current_path = path
+        self._stopping = False
+        name = os.path.basename(path)
 
         if info["is_ape"]:
             ape_loader = info.get("ape_loader")
@@ -217,14 +226,18 @@ class LlamafileProcessManager(QObject):
                 # Run directly via native Cosmopolitan APE loader (bypasses binfmt_misc DOSWin/Wine)
                 self.status_changed.emit(
                     True,
-                    f"Iniciando {os.path.basename(path)} via APE ({ape_loader}) na porta {port}...",
+                    _("Starting {name} with the APE loader ({loader}) on port {port}...").format(
+                        name=name, loader=ape_loader, port=port
+                    ),
                 )
                 self.process.start(ape_loader, [path, *server_args])
             else:
                 # Fallback: execute as POSIX shell polyglot to bypass binfmt_misc Wine handler
                 self.status_changed.emit(
                     True,
-                    f"Iniciando {os.path.basename(path)} via /bin/sh (bypass APE/Wine) na porta {port}...",
+                    _("Starting {name} through /bin/sh (bypassing APE/Wine) on port {port}...").format(
+                        name=name, port=port
+                    ),
                 )
                 self.process.start("/bin/sh", [path, *server_args])
             return
@@ -234,19 +247,23 @@ class LlamafileProcessManager(QObject):
             try:
                 os.chmod(path, os.stat(path).st_mode | 0o111)
             except Exception as e:
-                self.status_changed.emit(False, f"Sem permissão de execução: {e}")
+                self.status_changed.emit(False, _("No permission to run the file: {error}").format(error=e))
                 return
 
-        self.status_changed.emit(True, f"Iniciando {os.path.basename(path)} na porta {port}...")
+        self.status_changed.emit(
+            True, _("Starting {name} on port {port}...").format(name=name, port=port)
+        )
         self.process.start(path, server_args)
 
     def stop_llamafile(self):
-        if self.is_running():
-            self.process.terminate()
-            if not self.process.waitForFinished(3000):
-                self.process.kill()
-                self.process.waitForFinished(1000)
-        self.status_changed.emit(False, "Llamafile parado")
+        if not self.is_running():
+            return
+        self._stopping = True
+        self.process.terminate()
+        if not self.process.waitForFinished(3000):
+            self.process.kill()
+            self.process.waitForFinished(1000)
+        self.status_changed.emit(False, _("Llamafile stopped"))
 
     def _on_output(self):
         data = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
@@ -254,8 +271,19 @@ class LlamafileProcessManager(QObject):
             if line.strip():
                 self.log_line.emit(line)
 
-    def _on_finished(self, exit_code, _exit_status):
-        self.status_changed.emit(False, f"Llamafile encerrado (código {exit_code})")
+    def _on_finished(self, exit_code, exit_status):
+        if self._stopping:
+            return
+        self.status_changed.emit(
+            False, _("Llamafile exited (code {code})").format(code=exit_code)
+        )
+        if exit_code != 0 or exit_status == QProcess.ExitStatus.CrashExit:
+            self.crashed.emit(int(exit_code))
 
     def _on_error(self, err):
-        self.status_changed.emit(False, f"Erro ao executar llamafile ({err})")
+        if self._stopping:
+            return
+        reason = getattr(err, "name", str(err))
+        self.status_changed.emit(
+            False, _("Could not run the llamafile ({reason})").format(reason=reason)
+        )

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 """
 Theme and KDE Plasma (Breeze) style helpers for KLLM.
 """

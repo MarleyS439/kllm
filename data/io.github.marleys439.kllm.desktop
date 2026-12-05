@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=KLLM
+Name[pt_BR]=KLLM
+GenericName=Local AI Chat
+GenericName[pt_BR]=Chat de IA Local
+Comment=Chat with local AI models through Ollama or Llamafile
+Comment[pt_BR]=Converse com modelos de IA locais pelo Ollama ou Llamafile
+Exec=kllm
+Icon=io.github.marleys439.kllm
+Terminal=false
+Categories=Qt;KDE;Utility;
+Keywords=AI;LLM;chat;Ollama;Llamafile;assistant;offline;code;
+Keywords[pt_BR]=IA;LLM;chat;conversa;Ollama;Llamafile;assistente;offline;código;
+StartupNotify=true
+StartupWMClass=kllm
+SingleMainWindow=true

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 """
 Lightweight Markdown + Pygments code block renderer for Qt QTextBrowser.
 """
@@ -8,6 +9,8 @@ from typing import List, Tuple
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, get_lexer_by_name
+
+from kllm.i18n import _
 
 
 CODE_BLOCK_RE = re.compile(r"```([a-zA-Z0-9_+\-#.]*)\n(.*?)```", re.DOTALL)
@@ -41,7 +44,7 @@ def _highlight_code(code: str, lang: str, dark: bool) -> str:
         style=style_name,
     )
     highlighted = highlight(code, lexer, formatter).rstrip("\n")
-    lang_label = html.escape(lang.upper() if lang else "CÓDIGO")
+    lang_label = html.escape(lang.upper() if lang else _("Code").upper())
     return (
         f'<table width="100%" cellspacing="0" cellpadding="0" '
         f'style="margin:8px 0; border:1px solid {border}; background-color:{bg};">'
@@ -62,7 +65,7 @@ def _format_inline(text: str, dark: bool) -> str:
 
     def _stash_inline(m):
         idx = len(inline_parts)
-        snippet = html.escape(m.group(1))
+        snippet = m.group(1)  # already escaped below
         inline_parts.append(
             f'<code style="background-color:{code_bg}; color:{code_fg}; '
             f'padding:1px 4px; font-family:Monospace;">{snippet}</code>'

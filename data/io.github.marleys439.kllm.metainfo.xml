@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.marleys439.kllm</id>
+  <name>KLLM</name>
+  <summary>Chat with local AI models on KDE Plasma</summary>
+  <summary xml:lang="pt-BR">Converse com modelos de IA locais no KDE Plasma</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/MarleyS439/kllm/blob/main/LICENSE</project_license>
+  <description>
+    <p>KLLM is a native KDE Plasma chat client for AI models that run on your own computer, through Ollama or Llamafile. Chats and settings are saved only on this computer.</p>
+    <p xml:lang="pt-BR">O KLLM é um cliente de chat nativo do KDE Plasma para modelos de IA que rodam no seu próprio computador, pelo Ollama ou pelo Llamafile. Conversas e configurações ficam salvas apenas neste computador.</p>
+    <p>It streams answers as they are written, renders Markdown with highlighted code blocks that can be copied with one click, finds and starts local llamafiles, offers ready-made system prompt profiles, and exports chats to Markdown.</p>
+    <p xml:lang="pt-BR">As respostas aparecem enquanto são escritas, com Markdown e blocos de código destacados que podem ser copiados com um clique. O KLLM também encontra e inicia llamafiles locais, oferece perfis de prompt de sistema prontos e exporta conversas para Markdown.</p>
+  </description>
+  <launchable type="desktop-id">io.github.marleys439.kllm.desktop</launchable>
+  <url type="homepage">https://github.com/MarleyS439/kllm</url>
+  <url type="bugtracker">https://github.com/MarleyS439/kllm/issues</url>
+  <url type="vcs-browser">https://github.com/MarleyS439/kllm</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A chat with a local model, with a highlighted code block</caption>
+      <caption xml:lang="pt-BR">Conversa com um modelo local, com um bloco de código destacado</caption>
+      <image>https://raw.githubusercontent.com/MarleyS439/kllm/main/docs/screenshots/chat.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Model parameters, connections and system prompt in Breeze Dark</caption>
+      <caption xml:lang="pt-BR">Parâmetros do modelo, conexões e prompt de sistema no Breeze Escuro</caption>
+      <image>https://raw.githubusercontent.com/MarleyS439/kllm/main/docs/screenshots/parameters-dark.png</image>
+    </screenshot>
+  </screenshots>
+  <developer id="io.github.marleys439">
+    <name>MarleyS439</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>kllm</binary>
+  </provides>
+  <recommends>
+    <internet>offline-only</internet>
+  </recommends>
+  <releases>
+    <release version="1.0.0" date="2026-12-05">
+      <description>
+        <p>First public release: streaming chat with Ollama and Llamafile, Markdown with highlighted code, system prompt profiles, Markdown export, English and Brazilian Portuguese interface, and a one-line installer.</p>
+        <p xml:lang="pt-BR">Primeira versão pública: chat em streaming com Ollama e Llamafile, Markdown com código destacado, perfis de prompt de sistema, exportação para Markdown, interface em inglês e português do Brasil e instalador de uma linha.</p>
+      </description>
+    </release>
+  </releases>
+</component>

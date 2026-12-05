@@ -4,11 +4,11 @@ Copyright © 2026 MarleyS439. All rights reserved.
 A Portuguese translation follows below. If the two versions differ, this
 English version prevails.
 
-KLLM, including the source code, binaries, translations, icons, texts and
-documentation in this repository (the "Software"), is the property of
-MarleyS439 (the "Author"). The Software is licensed, not sold. The source code
-is published for reference only; this does not make it free or open-source
-software.
+KLLM, a KDE Plasma chat client for local AI models, including the source
+code, binaries, translations, icons, texts and documentation in this
+repository (the "Software"), is the property of MarleyS439 (the "Author").
+The Software is licensed, not sold. The source code is published for
+reference only; this does not make it free or open-source software.
 
 1. PERMITTED
    Free of charge, any person or company may:
@@ -16,7 +16,8 @@ software.
       https://github.com/MarleyS439/kllm;
    b) install and use the Software, for personal or professional purposes, on
       any number of computers;
-   c) run the official, unmodified source code for your own use only;
+   c) install and run the official, unmodified source code for their own use
+      only, as install.sh does;
    d) read the source code to understand how it works or to review its
       security.
 
@@ -75,11 +76,11 @@ Copyright © 2026 MarleyS439. Todos os direitos reservados.
 Esta é uma tradução da licença acima, em inglês. Se as duas versões forem
 diferentes, prevalece a versão em inglês.
 
-O KLLM, incluindo o código-fonte, os binários, as traduções, os ícones, os
-textos e a documentação deste repositório (o "Software"), é propriedade de
-MarleyS439 (o "Autor"). O Software é licenciado, não vendido. O código-fonte
-está publicado apenas para consulta; isso não o torna software livre nem de
-código aberto.
+O KLLM, cliente de chat para modelos de IA locais no KDE Plasma, incluindo o
+código-fonte, os binários, as traduções, os ícones, os textos e a documentação
+deste repositório (o "Software"), é propriedade de MarleyS439 (o "Autor").
+O Software é licenciado, não vendido. O código-fonte está publicado apenas
+para consulta; isso não o torna software livre nem de código aberto.
 
 1. O QUE É PERMITIDO
    Gratuitamente, qualquer pessoa ou empresa pode:
@@ -87,7 +88,8 @@ código aberto.
       https://github.com/MarleyS439/kllm;
    b) instalar e usar o Software, para fins pessoais ou profissionais, em
       quantos computadores quiser;
-   c) executar o código-fonte oficial, sem alterações, apenas para uso próprio;
+   c) instalar e executar o código-fonte oficial, sem alterações, apenas para
+      uso próprio, como faz o install.sh;
    d) ler o código-fonte para entender o funcionamento ou avaliar a segurança.
 
 2. O QUE NÃO É PERMITIDO

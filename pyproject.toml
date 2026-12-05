@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kllm"
+version = "1.0.0"
+description = "Native KDE Plasma chat client for local AI models (Ollama and Llamafile)"
+readme = "README.md"
+license = "LicenseRef-KLLM-Proprietary"
+license-files = ["LICENSE"]
+authors = [{ name = "MarleyS439" }]
+requires-python = ">=3.10"
+dependencies = [
+    "PyQt6>=6.4",
+    "requests>=2.25",
+    "Pygments>=2.10",
+]
+keywords = ["kde", "plasma", "ollama", "llamafile", "llm", "chat", "pyqt6"]
+classifiers = [
+    "Environment :: X11 Applications :: Qt",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/MarleyS439/kllm"
+Issues = "https://github.com/MarleyS439/kllm/issues"
+
+[project.gui-scripts]
+kllm = "kllm.app:main"
+
+[tool.setuptools.packages.find]
+include = ["kllm*"]
+
+[tool.setuptools.package-data]
+kllm = ["locale/*/LC_MESSAGES/*.mo"]

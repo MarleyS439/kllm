@@ -1,0 +1,128 @@
+<div align="center">
+  <img src="data/io.github.marleys439.kllm.svg" width="96" height="96" alt="Ícone do KLLM" />
+  <h1>KLLM</h1>
+  <p><strong>Converse com modelos de IA que rodam no seu próprio computador, direto do KDE Plasma</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Desktop-KDE%20Plasma%206-1D99F3.svg" alt="KDE Plasma 6" />
+    <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
+    <img src="https://img.shields.io/badge/Qt-PyQt6-41CD52.svg" alt="PyQt6" />
+    <img src="https://img.shields.io/badge/Motores-Ollama%20%7C%20Llamafile-555555.svg" alt="Ollama e Llamafile" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-Propriet%C3%A1ria%2C%20uso%20gratuito-lightgrey.svg" alt="Licença: proprietária, uso gratuito" /></a>
+  </p>
+  <p>
+    <a href="https://marleys439.github.io/"><strong>Site</strong></a> ·
+    <a href="#instalação"><strong>Instalação</strong></a> ·
+    <a href="README.md">English</a>
+  </p>
+</div>
+
+---
+
+O **KLLM** é um cliente de chat nativo do **KDE Plasma** (**Python / PyQt6 / Breeze**) para modelos de IA locais servidos pelo **[Ollama](https://ollama.com)** ou por um **[llamafile](https://github.com/Mozilla-Ocho/llamafile)**. As respostas aparecem enquanto são escritas, o código vem destacado e pronto para copiar, e suas conversas ficam salvas apenas no seu computador.
+
+A interface segue o idioma do sistema: **inglês** ou **português do Brasil**.
+
+## Capturas de tela
+
+<p align="center">
+  <img src="docs/screenshots/chat.png" width="49%" alt="Conversa com um modelo local, com um bloco de código destacado" />
+  <img src="docs/screenshots/chat-dark.png" width="49%" alt="A mesma conversa no Breeze Escuro" />
+  <img src="docs/screenshots/parameters.png" width="49%" alt="Parâmetros do modelo, conexões e prompt de sistema" />
+  <img src="docs/screenshots/parameters-dark.png" width="49%" alt="Parâmetros do modelo no Breeze Escuro" />
+</p>
+
+## Instalação
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MarleyS439/kllm/main/install.sh | bash
+```
+
+O instalador vale só para o usuário atual e nunca executa `sudo`. Ele mostra o que vai fazer e pede confirmação antes. Copia o aplicativo para `~/.local/lib/kllm`, cria o comando `kllm` em `~/.local/bin` e adiciona a entrada no menu, o ícone, os metadados AppStream e as traduções compiladas em `~/.local/share`. Executá-lo de novo atualiza o KLLM no mesmo lugar.
+
+Se faltar Python 3.10+, PyQt6, requests ou Pygments, ele mostra o comando exato para a sua distribuição (Arch e derivadas, Debian/Ubuntu, Fedora, openSUSE) e para. Por exemplo, no Arch:
+
+```bash
+sudo pacman -S --needed python-pyqt6 python-requests python-pygments
+```
+
+Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositório):
+
+| Opção | O que faz |
+| --- | --- |
+| `--dry-run` | Mostra o que seria feito, sem alterar nada |
+| `--yes` | Não pede confirmação |
+| `--uninstall` | Remove o KLLM; suas conversas e configurações são mantidas |
+| `--venv` | Instala os pacotes Python que faltam num ambiente virtual próprio, em vez de pedir pacotes do sistema (o PyQt6 do PyPI pode não usar o estilo Breeze) |
+| `--prefix DIR` | Instala em `DIR` em vez de `~/.local` |
+
+**Você também precisa de um servidor de modelos.** O KLLM conversa com o [Ollama](https://ollama.com/download) (no Arch: `sudo pacman -S ollama && sudo systemctl enable --now ollama`, depois, por exemplo, `ollama pull qwen2.5:3b-instruct`) ou com um [llamafile](https://github.com/Mozilla-Ocho/llamafile).
+
+## Recursos
+
+1. **Dois motores**
+   * *Ollama:* lista os modelos instalados com tamanho e número de parâmetros, e recebe as respostas em streaming pela API do Ollama (padrão `http://localhost:11434`, configurável).
+   * *Llamafile:* encontra arquivos `*.llamafile` na sua pasta pessoal, na pasta de Downloads (também quando ela tem nome traduzido, como `Downloads` ou `Baixados`), em `~/Applications`, `~/.llamafile`, `~/llamafile` e `~/models` (até um nível de subpasta), ou qualquer arquivo adicionado em **Adicionar Llamafile**. **Iniciar** sobe o servidor na porta escolhida e o KLLM espera o modelo terminar de carregar. Um llamafile que já esteja rodando nessa porta também é detectado. Em sistemas onde o Wine assume executáveis no formato do Windows, o KLLM inicia o llamafile pelo carregador APE ou pelo `/bin/sh`.
+2. **Chat**
+   * As respostas aparecem enquanto são escritas; **Parar** interrompe e **Regenerar** pede de novo a última resposta.
+   * Markdown com títulos, listas, citações e blocos de código destacados pelo Pygments, com cores que combinam com o Breeze Claro ou o Breeze Escuro.
+   * **Código** copia o bloco de código de uma resposta (ou deixa escolher, quando há vários); outro botão copia a mensagem inteira.
+   * Velocidade de cada resposta em tokens por segundo.
+   * **Anexar Código / Arquivo** insere o conteúdo de um arquivo de texto na mensagem, como bloco de código.
+3. **Ajustes por conversa:** temperatura, máximo de tokens e prompt de sistema, com perfis prontos (Assistente Geral, Engenheiro de Código, Revisor / Debug, Especialista Linux / KDE) ou um texto seu.
+4. **Barra de conversas:** filtre pelo título, renomeie, exclua e exporte qualquer conversa para Markdown. Conversas novas recebem o nome da primeira mensagem.
+
+### Atalhos de teclado
+
+| Atalho | Ação |
+| --- | --- |
+| `Enter` / `Shift+Enter` | Enviar / nova linha |
+| `Ctrl+N` | Nova conversa |
+| `Ctrl+Shift+E` | Exportar a conversa para Markdown |
+| `Ctrl+B` | Mostrar ou ocultar a barra de conversas |
+| `Ctrl+P` | Parâmetros do modelo e conexões |
+| `F5` | Atualizar os modelos do Ollama e os llamafiles |
+| `Ctrl+Q` | Sair |
+
+## Uso
+
+Abra o **KLLM** pelo menu de aplicativos (ou execute `kllm`). Escolha **Ollama** ou **Llamafile** como motor, selecione um modelo e digite sua mensagem. Com um llamafile, clique antes em **Iniciar** e espere a barra de status avisar que o servidor está pronto.
+
+O botão de engrenagem (`Ctrl+P`) abre os parâmetros do modelo: endereço do Ollama, porta do llamafile, temperatura, máximo de tokens e prompt de sistema.
+
+## Privacidade
+
+* O KLLM não tem telemetria, conta nem serviço na nuvem. Ele só se comunica com o endereço do Ollama definido nos parâmetros (por padrão, neste computador) e com o servidor do llamafile em `127.0.0.1`.
+* As conversas ficam em `~/.local/share/kllm/conversations.json` e as configurações em `~/.config/kllm/settings.json` (ou em `$XDG_DATA_HOME` e `$XDG_CONFIG_HOME`, quando definidos). Só o seu usuário consegue ler esses arquivos. As configurações de versões anteriores à 1.0.0, guardadas em `~/.local/share/kllm/settings.json`, são movidas automaticamente para `~/.config/kllm`.
+* A desinstalação mantém esses arquivos. Para apagá-los: `rm -r ~/.local/share/kllm ~/.config/kllm`.
+
+## Executar e testar
+
+O KLLM é Python puro; não há nada para compilar.
+
+```bash
+python3 main.py                  # executar a partir do repositório (ou: python3 -m kllm)
+python3 -m unittest              # testes: armazenamento, provedores, traduções, metadados
+./install.sh --dry-run           # ver o que o instalador faria
+```
+
+As traduções ficam em `po/`. O inglês é o idioma de origem; `po/pt_BR.po` contém o português do Brasil. O `tools/i18n.py` é um utilitário pequeno em Python puro, então nenhuma ferramenta do gettext é necessária:
+
+```bash
+python3 tools/i18n.py update     # atualiza po/kllm.pot e acrescenta textos novos em po/*.po
+python3 tools/i18n.py check      # falha se algum texto estiver sem tradução
+python3 tools/i18n.py compile    # gera kllm/locale/*/LC_MESSAGES/kllm.mo
+```
+
+A partir do repositório, o KLLM lê o arquivo `.po` diretamente quando não há catálogo compilado. Para testar outro idioma: `LANG=en_US.UTF-8 python3 main.py`.
+
+As capturas em `docs/screenshots/` são geradas pelo `tools/screenshots.sh`, que abre a janela real sem tela, com uma pasta pessoal temporária, no Breeze Claro e no Breeze Escuro; as respostas de exemplo vêm do Ollama local.
+
+A licença permite instalar e executar o código-fonte oficial, sem alterações, para uso próprio.
+
+## Licença
+
+Copyright © 2026 MarleyS439. Todos os direitos reservados.
+
+O KLLM é **software proprietário**. Qualquer pessoa ou empresa pode baixar, instalar e usar gratuitamente, em quantos computadores quiser. **Não** é permitido redistribuir (inclusive no AUR, Flathub ou lojas de aplicativos), vender, modificar, criar versões derivadas ou reaproveitar o código em outros projetos sem autorização por escrito. O código-fonte é público apenas para consulta e auditoria de segurança. Os termos completos estão em [LICENSE](LICENSE); para pedir outras autorizações, abra uma issue.
+
+Componentes de terceiros usados pelo KLLM (Qt, PyQt6, requests, Pygments) continuam regidos por suas próprias licenças.

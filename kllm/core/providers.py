@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 """
 Provider discovery and helpers for Ollama and Llamafile.
 """
@@ -7,14 +8,37 @@ from typing import Dict, List, Any
 import requests
 
 
-SEARCH_DIRS = [
-    os.path.expanduser("~"),
-    os.path.expanduser("~/Downloads"),
-    os.path.expanduser("~/Applications"),
-    os.path.expanduser("~/Programas"),
-    os.path.expanduser("~/.llamafile"),
-    os.path.expanduser("~/Modelos"),
-]
+def _xdg_user_dir(name: str) -> str:
+    """Read a folder such as XDG_DOWNLOAD_DIR from ~/.config/user-dirs.dirs (localized names)."""
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    try:
+        with open(os.path.join(config, "user-dirs.dirs"), "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith(f"{name}="):
+                    value = line.split("=", 1)[1].strip().strip('"')
+                    return os.path.expandvars(value.replace("$HOME", os.path.expanduser("~")))
+    except OSError:
+        pass
+    return ""
+
+
+def search_dirs() -> List[str]:
+    """Folders scanned (one level deep) for *.llamafile files."""
+    candidates = [
+        os.path.expanduser("~"),
+        _xdg_user_dir("XDG_DOWNLOAD_DIR"),
+        os.path.expanduser("~/Downloads"),
+        os.path.expanduser("~/Applications"),
+        os.path.expanduser("~/.llamafile"),
+        os.path.expanduser("~/llamafile"),
+        os.path.expanduser("~/models"),
+    ]
+    result: List[str] = []
+    for path in candidates:
+        if path and path not in result:
+            result.append(path)
+    return result
 
 
 def list_ollama_models(base_url: str, timeout: float = 4.0) -> List[Dict[str, Any]]:
@@ -59,7 +83,7 @@ def discover_llamafiles(extra_paths: List[str] | None = None) -> List[Dict[str, 
     for p in (extra_paths or []):
         _add_file(p)
 
-    for base_dir in SEARCH_DIRS:
+    for base_dir in search_dirs():
         if not os.path.isdir(base_dir):
             continue
         try:
@@ -71,9 +95,9 @@ def discover_llamafiles(extra_paths: List[str] | None = None) -> List[Dict[str, 
                         for sub in os.scandir(entry.path):
                             if sub.is_file() and sub.name.lower().endswith(".llamafile"):
                                 _add_file(sub.path)
-                    except PermissionError:
+                    except OSError:
                         pass
-        except PermissionError:
+        except OSError:
             pass
 
     return sorted(found.values(), key=lambda x: x["name"].lower())

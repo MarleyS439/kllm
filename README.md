@@ -1,22 +1,128 @@
-# KLLM
+<div align="center">
+  <img src="data/io.github.marleys439.kllm.svg" width="96" height="96" alt="KLLM icon" />
+  <h1>KLLM</h1>
+  <p><strong>Chat with AI models that run on your own computer, right from KDE Plasma</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Desktop-KDE%20Plasma%206-1D99F3.svg" alt="KDE Plasma 6" />
+    <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
+    <img src="https://img.shields.io/badge/Qt-PyQt6-41CD52.svg" alt="PyQt6" />
+    <img src="https://img.shields.io/badge/Engines-Ollama%20%7C%20Llamafile-555555.svg" alt="Ollama and Llamafile" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Proprietary%2C%20free%20to%20use-lightgrey.svg" alt="License: proprietary, free to use" /></a>
+  </p>
+  <p>
+    <a href="https://marleys439.github.io/"><strong>Website</strong></a> ·
+    <a href="#install"><strong>Install</strong></a> ·
+    <a href="README.pt-BR.md">Português (Brasil)</a>
+  </p>
+</div>
 
-Cliente de Chat IA Local (Ollama & Llamafile) nativo para KDE Plasma, escrito em Python com PyQt6.
+---
 
-## Requisitos
+**KLLM** is a native **KDE Plasma** chat client (**Python / PyQt6 / Breeze**) for local AI models served by **[Ollama](https://ollama.com)** or by a **[llamafile](https://github.com/Mozilla-Ocho/llamafile)**. Answers stream in as they are written, code comes highlighted and ready to copy, and your chats are saved only on your computer.
 
-* Python 3
-* `PyQt6`
-* `requests`
-* Ollama ou Llamafile rodando localmente
+The interface follows the system language: **English** or **Brazilian Portuguese**.
 
-## Execução
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/chat.png" width="49%" alt="A chat with a local model, with a highlighted code block" />
+  <img src="docs/screenshots/chat-dark.png" width="49%" alt="The same chat in Breeze Dark" />
+  <img src="docs/screenshots/parameters.png" width="49%" alt="Model parameters, connections and system prompt" />
+  <img src="docs/screenshots/parameters-dark.png" width="49%" alt="Model parameters in Breeze Dark" />
+</p>
+
+## Install
 
 ```bash
-python3 main.py
+curl -fsSL https://raw.githubusercontent.com/MarleyS439/kllm/main/install.sh | bash
 ```
 
-## Licença
+The installer works for the current user only and never runs `sudo`. It shows what it is going to do and asks before doing it. It copies the app to `~/.local/lib/kllm`, creates the `kllm` command in `~/.local/bin`, and adds the menu entry, the icon, the AppStream metadata and the compiled translations under `~/.local/share`. Running it again updates KLLM in place.
 
-Copyright © 2026 MarleyS439. Todos os direitos reservados.
+If Python 3.10+, PyQt6, requests or Pygments are missing, it prints the exact command for your distribution (Arch and derivatives, Debian/Ubuntu, Fedora, openSUSE) and stops. For example, on Arch:
 
-O KLLM é **software proprietário**. Qualquer pessoa ou empresa pode baixar, instalar e usar gratuitamente para fins pessoais ou profissionais. **Não** é permitido redistribuir, vender, modificar, criar versões derivadas ou reaproveitar o código em outros projetos sem autorização prévia por escrito. O código-fonte está disponível apenas para consulta e auditoria. Os termos completos estão em [LICENSE](LICENSE).
+```bash
+sudo pacman -S --needed python-pyqt6 python-requests python-pygments
+```
+
+Options (after `| bash -s --`, or with `./install.sh` from a checkout):
+
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Shows what would be done and changes nothing |
+| `--yes` | Does not ask for confirmation |
+| `--uninstall` | Removes KLLM; your chats and settings are kept |
+| `--venv` | Puts missing Python packages in a private virtual environment instead of asking for system packages (PyQt6 from PyPI may not use the Breeze style) |
+| `--prefix DIR` | Installs under `DIR` instead of `~/.local` |
+
+**You also need a model server.** KLLM talks to [Ollama](https://ollama.com/download) (on Arch: `sudo pacman -S ollama && sudo systemctl enable --now ollama`, then for example `ollama pull qwen2.5:3b-instruct`) or to a [llamafile](https://github.com/Mozilla-Ocho/llamafile).
+
+## Features
+
+1. **Two engines**
+   * *Ollama:* lists the installed models with their size and parameter count, and streams answers from the Ollama API (default `http://localhost:11434`, configurable).
+   * *Llamafile:* finds `*.llamafile` files in your home folder, your Downloads folder (also when it has a localized name), `~/Applications`, `~/.llamafile`, `~/llamafile` and `~/models` (one folder deep), or any file you add with **Add Llamafile**. **Start** runs the server on the port you choose and KLLM waits until the model is loaded. A llamafile that is already running on that port is detected as well. On systems where Wine claims Windows-style executables, KLLM starts the llamafile through the APE loader or `/bin/sh` instead.
+2. **Chat**
+   * Answers stream in as they are written; **Stop** interrupts them and **Regenerate** asks again for the last answer.
+   * Markdown with headings, lists, quotes and code blocks highlighted by Pygments, in colors that match Breeze Light or Breeze Dark.
+   * **Code** copies the code block of an answer (or lets you pick one when there are several); another button copies the whole message.
+   * Speed of each answer in tokens per second.
+   * **Attach Code / File** inserts the contents of a text file into your message as a code block.
+3. **Per-chat settings:** temperature, maximum tokens and system prompt, with ready-made profiles (General Assistant, Code Engineer, Reviewer / Debug, Linux / KDE Expert) or your own text.
+4. **Chats sidebar:** filter by title, rename, delete and export any chat to Markdown. New chats are named after their first message.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` / `Shift+Enter` | Send / new line |
+| `Ctrl+N` | New chat |
+| `Ctrl+Shift+E` | Export the chat to Markdown |
+| `Ctrl+B` | Show or hide the chats sidebar |
+| `Ctrl+P` | Model parameters and connections |
+| `F5` | Refresh the Ollama models and llamafiles |
+| `Ctrl+Q` | Quit |
+
+## Usage
+
+Open **KLLM** from the application menu (or run `kllm`). Choose **Ollama** or **Llamafile** as the engine, pick a model and type your message. For a llamafile, click **Start** first and wait until the status bar says the server is ready.
+
+The gear button (`Ctrl+P`) opens the model parameters: Ollama address, llamafile port, temperature, maximum tokens and system prompt.
+
+## Privacy
+
+* KLLM has no telemetry, no account and no cloud service. It only talks to the Ollama address set in the parameters (by default on this computer) and to the llamafile server on `127.0.0.1`.
+* Chats are saved in `~/.local/share/kllm/conversations.json` and settings in `~/.config/kllm/settings.json` (or under `$XDG_DATA_HOME` and `$XDG_CONFIG_HOME` when set). Both files can only be read by your user. Settings from versions before 1.0.0, kept in `~/.local/share/kllm/settings.json`, are moved to `~/.config/kllm` automatically.
+* Uninstalling keeps these files. To delete them: `rm -r ~/.local/share/kllm ~/.config/kllm`.
+
+## Build, run and test
+
+KLLM is plain Python; there is nothing to compile.
+
+```bash
+python3 main.py                  # run from a checkout (or: python3 -m kllm)
+python3 -m unittest              # tests: storage, providers, translations, metadata
+./install.sh --dry-run           # see what the installer would do
+```
+
+Translations live in `po/`. English is the source language; `po/pt_BR.po` holds Brazilian Portuguese. `tools/i18n.py` is a small pure-Python helper, so no gettext tools are needed:
+
+```bash
+python3 tools/i18n.py update     # refresh po/kllm.pot and add new strings to po/*.po
+python3 tools/i18n.py check      # fail if a string has no translation
+python3 tools/i18n.py compile    # build kllm/locale/*/LC_MESSAGES/kllm.mo
+```
+
+From a checkout, KLLM reads the `.po` file directly when no compiled catalog exists. To try another language: `LANG=pt_BR.UTF-8 python3 main.py`.
+
+The screenshots in `docs/screenshots/` are made with `tools/screenshots.sh`, which opens the real window offscreen with a throwaway home folder, in Breeze Light and Breeze Dark; the sample answers come from the local Ollama.
+
+The license allows installing and running the official, unmodified source code for your own use.
+
+## License
+
+Copyright © 2026 MarleyS439. All rights reserved.
+
+KLLM is **proprietary software**. Anyone, including companies, may download it and install and use it for free, on any number of computers. Redistributing it (including on the AUR, Flathub or app stores), selling it, modifying it, creating derivative versions or reusing the code in other projects is **not** allowed without written permission. The source code is public for reference and security review only. See [LICENSE](LICENSE) for the full terms; to ask for other permissions, open an issue.
+
+Third-party components used by KLLM (Qt, PyQt6, requests, Pygments) remain under their own licenses.

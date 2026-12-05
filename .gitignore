@@ -1,5 +1,22 @@
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 .pytest_cache/
+build/
+dist/
+*.egg-info/
+
+# Compiled translations (built by install.sh / tools/i18n.py compile)
+kllm/locale/
+*.mo
+
+# Local user data must never be committed (KLLM keeps it in XDG dirs:
+# ~/.local/share/kllm and ~/.config/kllm)
+conversations.json
+settings.json
+*.json.broken
+*.llamafile
+*.gguf
+.env
