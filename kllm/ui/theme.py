@@ -2,9 +2,9 @@
 """
 Theme and KDE Plasma (Breeze) style helpers for KLLM.
 """
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QIcon, QPalette
-from PyQt6.QtWidgets import QApplication, QToolButton
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon, QPalette
+from PySide6.QtWidgets import QApplication, QToolButton
 
 
 def is_dark_theme() -> bool:

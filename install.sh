@@ -103,14 +103,14 @@ main() {
     local python="" missing_pkgs=() missing_mods=()
     python="$(command -v python3 || true)"
     if [ -z "$python" ]; then
-        missing_mods=(python3 PyQt6 requests pygments)
+        missing_mods=(python3 PySide6 requests pygments)
     elif ! "$python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
         die "KLLM needs Python 3.10 or newer; found $("$python" --version 2>&1)"
     else
         local mod
-        for mod in PyQt6 requests pygments; do
+        for mod in PySide6 requests pygments; do
             local probe="$mod"
-            [ "$mod" = PyQt6 ] && probe="PyQt6.QtWidgets"
+            [ "$mod" = PySide6 ] && probe="PySide6.QtWidgets"
             "$python" -c "import $probe" 2>/dev/null || missing_mods+=("$mod")
         done
     fi
@@ -129,7 +129,7 @@ main() {
             say "    $pkg_cmd"
             say ""
         else
-            say "Install Python 3.10+, PyQt6, requests and Pygments with your package manager."
+            say "Install Python 3.10+, PySide6, requests and Pygments with your package manager."
         fi
         if [ -z "$python" ]; then
             [ "$dry_run" = 1 ] && { say "(dry run) The installation would stop here."; return 0; }
@@ -141,12 +141,12 @@ main() {
             [ "$dry_run" = 1 ] && { say "(dry run) The installation would stop here."; return 0; }
             return 1
         fi
-        if printf '%s\n' "${missing_mods[@]}" | grep -qx PyQt6; then
-            say "Note: PyQt6 from PyPI brings its own Qt, so KLLM may not use the Breeze"
-            say "style. The system package ($(package_name "$distro" PyQt6)) is recommended."
+        if printf '%s\n' "${missing_mods[@]}" | grep -qx PySide6; then
+            say "Note: PySide6 from PyPI brings its own Qt, so KLLM may not use the Breeze"
+            say "style. The system package ($(package_name "$distro" PySide6)) is recommended."
         fi
     else
-        say "Dependencies: Python $("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])'), PyQt6, requests and Pygments found."
+        say "Dependencies: Python $("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])'), PySide6, requests and Pygments found."
     fi
 
     # ------------------------------------------------------------------ plan
@@ -196,7 +196,7 @@ main() {
     local stage="$libdir.new.$$"
     rm -rf "$stage"
     mkdir -p "$stage/data"
-    (cd "$src" && tar --exclude='__pycache__' --exclude='*.pyc' --exclude='kllm/locale' -cf - kllm main.py LICENSE) \
+    (cd "$src" && tar --exclude='__pycache__' --exclude='*.pyc' --exclude='kllm/locale' -cf - kllm main.py LICENSE THIRD-PARTY-NOTICES.md) \
         | tar -xf - -C "$stage"
     cp "$src/data/$APP_ID.svg" "$stage/data/"
     "$python" "$src/tools/i18n.py" compile "$stage/kllm/locale" >/dev/null
@@ -344,19 +344,19 @@ detect_distro() {
 package_name() {
     case "$1:$2" in
         arch:python3) echo python ;;
-        arch:PyQt6) echo python-pyqt6 ;;
+        arch:PySide6) echo pyside6 ;;
         arch:requests) echo python-requests ;;
         arch:pygments) echo python-pygments ;;
         debian:python3) echo python3 ;;
-        debian:PyQt6) echo python3-pyqt6 ;;
+        debian:PySide6) echo "python3-pyside6.qtwidgets" ;;
         debian:requests) echo python3-requests ;;
         debian:pygments) echo python3-pygments ;;
         fedora:python3) echo python3 ;;
-        fedora:PyQt6) echo python3-pyqt6 ;;
+        fedora:PySide6) echo python3-pyside6 ;;
         fedora:requests) echo python3-requests ;;
         fedora:pygments) echo python3-pygments ;;
         opensuse:python3) echo python3 ;;
-        opensuse:PyQt6) echo python3-PyQt6 ;;
+        opensuse:PySide6) echo python3-pyside6 ;;
         opensuse:requests) echo python3-requests ;;
         opensuse:pygments) echo python3-Pygments ;;
         *) echo "$2" ;;

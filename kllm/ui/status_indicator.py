@@ -4,8 +4,8 @@ Model status indicator: a colored dot and a short text next to the model list,
 always visible, telling whether the selected model is offline, loading,
 loaded in memory or busy.
 """
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel
 
 from kllm.ui.theme import get_pill_stylesheet
 

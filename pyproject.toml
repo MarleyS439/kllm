@@ -8,15 +8,15 @@ version = "1.0.0"
 description = "Native KDE Plasma chat client for local AI models (Ollama and Llamafile)"
 readme = "README.md"
 license = "LicenseRef-KLLM-Proprietary"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
 authors = [{ name = "MarleyS439" }]
 requires-python = ">=3.10"
 dependencies = [
-    "PyQt6>=6.4",
+    "PySide6>=6.6",
     "requests>=2.25",
     "Pygments>=2.10",
 ]
-keywords = ["kde", "plasma", "ollama", "llamafile", "llm", "chat", "pyqt6"]
+keywords = ["kde", "plasma", "ollama", "llamafile", "llm", "chat", "pyside6"]
 classifiers = [
     "Environment :: X11 Applications :: Qt",
     "Operating System :: POSIX :: Linux",

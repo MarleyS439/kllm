@@ -5,9 +5,9 @@ Chat timeline view with Breeze-styled message cards and Pygments code highlighti
 import math
 import time
 from typing import Any, Dict, List
-from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPalette, QTextCursor
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QTextCursor
+from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
@@ -103,7 +103,7 @@ def attachment_summary(att: Dict[str, Any]) -> str:
 class AttachmentChip(QFrame):
     """A small pill with a file icon and name; optionally removable."""
 
-    remove_requested = pyqtSignal()
+    remove_requested = Signal()
 
     def __init__(self, att: Dict[str, Any], removable: bool = False, parent=None):
         super().__init__(parent)
@@ -289,7 +289,7 @@ class ThinkingPanel(QWidget):
 
 
 class MessageCard(QFrame):
-    regenerate_requested = pyqtSignal()
+    regenerate_requested = Signal()
 
     def __init__(self, message: ChatMessage, is_last_assistant: bool = False, parent=None):
         super().__init__(parent)
@@ -475,7 +475,7 @@ class MessageCard(QFrame):
 
 
 class ChatView(QScrollArea):
-    regenerate_requested = pyqtSignal()
+    regenerate_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

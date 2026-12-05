@@ -8,9 +8,9 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QDragEnterEvent, QDropEvent, QKeyEvent
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent, QKeyEvent
+from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -59,8 +59,8 @@ from kllm.ui.theme import breeze_icon, create_tool_button
 
 
 class PromptInput(QPlainTextEdit):
-    send_triggered = pyqtSignal()
-    files_dropped = pyqtSignal(list)
+    send_triggered = Signal()
+    files_dropped = Signal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)

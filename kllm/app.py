@@ -14,7 +14,7 @@ ICON_PATH = os.path.join(
 
 def _install_qt_translations(app, language: str):
     """Translate Qt's own strings (standard buttons, file dialogs) too."""
-    from PyQt6.QtCore import QLibraryInfo, QLocale, QTranslator
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 
     if language == i18n.SOURCE_LANGUAGE:
         QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
@@ -35,8 +35,8 @@ def main():
 
     language = i18n.setup()
 
-    from PyQt6.QtGui import QIcon
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv)
     app.setApplicationName("kllm")

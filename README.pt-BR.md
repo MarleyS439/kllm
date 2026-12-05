@@ -5,7 +5,7 @@
   <p>
     <img src="https://img.shields.io/badge/Desktop-KDE%20Plasma%206-1D99F3.svg" alt="KDE Plasma 6" />
     <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" />
-    <img src="https://img.shields.io/badge/Qt-PyQt6-41CD52.svg" alt="PyQt6" />
+    <img src="https://img.shields.io/badge/Qt-PySide6-41CD52.svg" alt="PySide6" />
     <img src="https://img.shields.io/badge/Motores-Ollama%20%7C%20Llamafile-555555.svg" alt="Ollama e Llamafile" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-Propriet%C3%A1ria%2C%20uso%20gratuito-lightgrey.svg" alt="Licença: proprietária, uso gratuito" /></a>
   </p>
@@ -19,7 +19,7 @@
 
 ---
 
-O **KLLM** é um cliente de chat nativo do **KDE Plasma** (**Python / PyQt6 / Breeze**) para modelos de IA locais servidos pelo **[Ollama](https://ollama.com)** ou por um **[llamafile](https://github.com/Mozilla-Ocho/llamafile)**. As respostas aparecem enquanto são escritas, o código vem destacado e pronto para copiar, e suas conversas ficam salvas apenas no seu computador.
+O **KLLM** é um cliente de chat nativo do **KDE Plasma** (**Python / PySide6 / Breeze**) para modelos de IA locais servidos pelo **[Ollama](https://ollama.com)** ou por um **[llamafile](https://github.com/Mozilla-Ocho/llamafile)**. As respostas aparecem enquanto são escritas, o código vem destacado e pronto para copiar, e suas conversas ficam salvas apenas no seu computador.
 
 A interface segue o idioma do sistema: **inglês** ou **português do Brasil**.
 
@@ -40,10 +40,10 @@ curl -fsSL https://raw.githubusercontent.com/MarleyS439/kllm/main/install.sh | b
 
 O instalador vale só para o usuário atual e nunca executa `sudo`. Ele mostra o que vai fazer e pede confirmação antes. Copia o aplicativo para `~/.local/lib/kllm`, cria o comando `kllm` em `~/.local/bin` e adiciona a entrada no menu, o ícone, os metadados AppStream e as traduções compiladas em `~/.local/share`. Executá-lo de novo atualiza o KLLM no mesmo lugar.
 
-Se faltar Python 3.10+, PyQt6, requests ou Pygments, ele mostra o comando exato para a sua distribuição (Arch e derivadas, Debian/Ubuntu, Fedora, openSUSE) e para. Por exemplo, no Arch:
+Se faltar Python 3.10+, PySide6, requests ou Pygments, ele mostra o comando exato para a sua distribuição (Arch e derivadas, Debian/Ubuntu, Fedora, openSUSE) e para. Por exemplo, no Arch:
 
 ```bash
-sudo pacman -S --needed python-pyqt6 python-requests python-pygments
+sudo pacman -S --needed pyside6 python-requests python-pygments
 ```
 
 Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositório):
@@ -53,7 +53,7 @@ Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositór
 | `--dry-run` | Mostra o que seria feito, sem alterar nada |
 | `--yes` | Não pede confirmação |
 | `--uninstall` | Remove o KLLM; suas conversas e configurações são mantidas |
-| `--venv` | Instala os pacotes Python que faltam num ambiente virtual próprio, em vez de pedir pacotes do sistema (o PyQt6 do PyPI pode não usar o estilo Breeze) |
+| `--venv` | Instala os pacotes Python que faltam num ambiente virtual próprio, em vez de pedir pacotes do sistema (o PySide6 do PyPI pode não usar o estilo Breeze) |
 | `--prefix DIR` | Instala em `DIR` em vez de `~/.local` |
 
 **Você também precisa de um servidor de modelos.** O KLLM conversa com o [Ollama](https://ollama.com/download) (no Arch: `sudo pacman -S ollama && sudo systemctl enable --now ollama`, depois, por exemplo, `ollama pull qwen2.5:3b-instruct`) ou com um [llamafile](https://github.com/Mozilla-Ocho/llamafile).
@@ -128,4 +128,4 @@ Copyright © 2026 MarleyS439. Todos os direitos reservados.
 
 O KLLM é **software proprietário**. Qualquer pessoa ou empresa pode baixar, instalar e usar gratuitamente, em quantos computadores quiser. **Não** é permitido redistribuir (inclusive no AUR, Flathub ou lojas de aplicativos), vender, modificar, criar versões derivadas ou reaproveitar o código em outros projetos sem autorização por escrito. O código-fonte é público apenas para consulta e auditoria de segurança. Os termos completos estão em [LICENSE](LICENSE); para pedir outras autorizações, abra uma issue.
 
-Componentes de terceiros usados pelo KLLM (Qt, PyQt6, requests, Pygments) continuam regidos por suas próprias licenças.
+Componentes de terceiros usados pelo KLLM (Qt, PySide6, requests, Pygments) continuam regidos por suas próprias licenças. Veja [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

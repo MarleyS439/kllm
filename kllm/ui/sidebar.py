@@ -3,8 +3,8 @@
 Conversations Sidebar for KLLM.
 """
 from typing import List
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -23,11 +23,11 @@ from kllm.ui.theme import breeze_icon, create_tool_button
 
 
 class Sidebar(QWidget):
-    conversation_selected = pyqtSignal(str)
-    new_conversation_requested = pyqtSignal()
-    conversation_deleted = pyqtSignal(str)
-    conversation_renamed = pyqtSignal(str, str)
-    export_requested = pyqtSignal(str)
+    conversation_selected = Signal(str)
+    new_conversation_requested = Signal()
+    conversation_deleted = Signal(str)
+    conversation_renamed = Signal(str, str)
+    export_requested = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

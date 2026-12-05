@@ -93,9 +93,9 @@ def seed(path: str):
 
 
 def capture(out_dir: str, suffix: str):
-    from PyQt6.QtCore import QTimer
-    from PyQt6.QtGui import QCursor
-    from PyQt6.QtWidgets import QApplication, QToolTip
+    from PySide6.QtCore import QTimer
+    from PySide6.QtGui import QCursor
+    from PySide6.QtWidgets import QApplication, QToolTip
 
     from kllm import app as kllm_app
     from kllm.ui import main_window
@@ -132,7 +132,7 @@ def capture(out_dir: str, suffix: str):
         (8000, lambda: grab("parameters")),
         (8500, QApplication.quit),
     ]
-    import PyQt6.QtWidgets as widgets
+    import PySide6.QtWidgets as widgets
 
     class CaptureApp(widgets.QApplication):
         def exec(self):

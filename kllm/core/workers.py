@@ -7,7 +7,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 import requests
-from PyQt6.QtCore import QThread, QObject, QProcess, pyqtSignal
+from PySide6.QtCore import QThread, QObject, QProcess, Signal
 
 from kllm.i18n import _
 from kllm.core.providers import (
@@ -21,8 +21,8 @@ from kllm.core.reasoning import ThinkSplitter
 
 
 class ModelListWorker(QThread):
-    models_loaded = pyqtSignal(list, list, dict)  # ollama_models, llamafiles, llamafile_server
-    error = pyqtSignal(str)
+    models_loaded = Signal(list, list, dict)  # ollama_models, llamafiles, llamafile_server
+    error = Signal(str)
 
     def __init__(self, ollama_url: str, llamafile_url: str, extra_llamafiles: List[str]):
         super().__init__()
@@ -52,7 +52,7 @@ class ModelListWorker(QThread):
 class StatusWorker(QThread):
     """One background check of the selected engine; never blocks the window."""
 
-    status_ready = pyqtSignal(dict)
+    status_ready = Signal(dict)
 
     def __init__(self, provider: str, ollama_url: str, model: str, llamafile_url: str):
         super().__init__()
@@ -85,10 +85,10 @@ def _http_error_message(resp) -> str:
 
 
 class ChatStreamWorker(QThread):
-    token_received = pyqtSignal(str)
-    thinking_received = pyqtSignal(str)
-    finished_stats = pyqtSignal(dict)
-    error = pyqtSignal(str)
+    token_received = Signal(str)
+    thinking_received = Signal(str)
+    finished_stats = Signal(dict)
+    error = Signal(str)
 
     def __init__(
         self,
@@ -273,9 +273,9 @@ class ChatStreamWorker(QThread):
 
 
 class LlamafileProcessManager(QObject):
-    status_changed = pyqtSignal(bool, str)  # running, message
-    log_line = pyqtSignal(str)
-    crashed = pyqtSignal(int)  # exit code, when the server stops without being asked to
+    status_changed = Signal(bool, str)  # running, message
+    log_line = Signal(str)
+    crashed = Signal(int)  # exit code, when the server stops without being asked to
 
     def __init__(self, parent=None):
         super().__init__(parent)
