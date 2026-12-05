@@ -491,6 +491,32 @@ class ChatView(QScrollArea):
         self.setWidget(self.container)
         self._cards: List[MessageCard] = []
 
+        # Follow the answer only while the user is at the bottom. Scrolling up
+        # pauses it; the floating button (or reaching the end again) resumes it.
+        self._follow = True
+        bar = self.verticalScrollBar()
+        bar.valueChanged.connect(self._on_scrolled)
+        bar.rangeChanged.connect(self._on_range_changed)
+
+        self.jump_btn = QToolButton(self)
+        jump_icon = breeze_icon("go-down", "arrow-down")
+        if jump_icon.isNull():
+            self.jump_btn.setText("\u2193")  # icon themes without go-down
+        else:
+            self.jump_btn.setIcon(jump_icon)
+        self.jump_btn.setIconSize(QSize(18, 18))
+        self.jump_btn.setFixedSize(36, 36)
+        self.jump_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.jump_btn.setToolTip(_("Scroll to the end"))
+        self.jump_btn.setAccessibleName(_("Scroll to the end"))
+        self.jump_btn.setStyleSheet(
+            "QToolButton { border: 1px solid palette(mid); border-radius: 18px;"
+            " background: palette(button); }"
+            "QToolButton:hover { border-color: palette(highlight); }"
+        )
+        self.jump_btn.clicked.connect(lambda: self.scroll_to_bottom(force=True))
+        self.jump_btn.hide()
+
         # Empty state label
         self.empty_label = QLabel(
             _(
@@ -515,7 +541,7 @@ class ChatView(QScrollArea):
         )
         for i, msg in enumerate(messages):
             self.add_message(msg, is_last_assistant=(i == last_assistant_idx))
-        QTimer.singleShot(40, self.scroll_to_bottom)
+        QTimer.singleShot(40, lambda: self.scroll_to_bottom(force=True))
 
     def add_message(self, message: ChatMessage, is_last_assistant: bool = False) -> MessageCard:
         self.empty_label.setVisible(False)
@@ -524,7 +550,7 @@ class ChatView(QScrollArea):
         # Insert before trailing stretch
         self.cards_layout.insertWidget(self.cards_layout.count() - 1, card)
         self._cards.append(card)
-        QTimer.singleShot(20, self.scroll_to_bottom)
+        QTimer.singleShot(20, lambda: self.scroll_to_bottom(force=True))
         return card
 
     def clear(self):
@@ -534,6 +560,40 @@ class ChatView(QScrollArea):
         self._cards.clear()
         self.empty_label.setVisible(True)
 
-    def scroll_to_bottom(self):
+    def is_at_bottom(self) -> bool:
         bar = self.verticalScrollBar()
-        bar.setValue(bar.maximum())
+        return bar.value() >= bar.maximum() - 24
+
+    def scroll_to_bottom(self, force: bool = False):
+        """Go to the end; without force, only if the user has not scrolled away."""
+        if force:
+            self._follow = True
+        if self._follow:
+            bar = self.verticalScrollBar()
+            bar.setValue(bar.maximum())
+        self._update_jump_button()
+
+    def _on_scrolled(self, _value: int):
+        self._follow = self.is_at_bottom()
+        self._update_jump_button()
+
+    def _on_range_changed(self, _min: int, _max: int):
+        # Content grew (a streamed answer, a resized card): keep up if following.
+        if self._follow:
+            self.verticalScrollBar().setValue(self.verticalScrollBar().maximum())
+        self._update_jump_button()
+
+    def _update_jump_button(self):
+        self.jump_btn.setVisible(not self.is_at_bottom())
+        self._place_jump_button()
+
+    def _place_jump_button(self):
+        vp = self.viewport().geometry()
+        x = vp.x() + (vp.width() - self.jump_btn.width()) // 2
+        y = vp.y() + vp.height() - self.jump_btn.height() - 14
+        self.jump_btn.move(x, y)
+        self.jump_btn.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._place_jump_button()

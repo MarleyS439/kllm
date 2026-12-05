@@ -894,6 +894,9 @@ class MainWindow(QMainWindow):
 
     def _send_message(self):
         if self._stream_worker and self._stream_worker.isRunning():
+            self.statusBar().showMessage(
+                _("Your message is kept. Send it when the answer finishes, or stop the answer first."), 4000
+            )
             return
         text = self.prompt_edit.toPlainText().strip()
         attachments = list(self._pending_attachments)
@@ -1197,8 +1200,8 @@ class MainWindow(QMainWindow):
         self._generating = active
         self.send_btn.setVisible(not active)
         self.stop_btn.setVisible(active)
-        self.prompt_edit.setReadOnly(active)
-        self.attach_btn.setEnabled(not active)
+        # The prompt stays editable while an answer streams: the next message can
+        # be written (and files attached) now and sent once the answer is done.
         self.think_btn.setEnabled(not active and self._thinking_mode() == "toggle")
         if not active:
             self._gen_phase = ""

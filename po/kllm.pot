@@ -49,7 +49,7 @@ msgstr ""
 msgid "The image is larger than 20 MB."
 msgstr ""
 
-#: kllm/core/markdown_render.py:47 kllm/ui/chat_view.py:364
+#: kllm/core/markdown_render.py:127 kllm/ui/chat_view.py:364
 msgid "Code"
 msgstr ""
 
@@ -178,7 +178,7 @@ msgstr ""
 msgid "Reasoning ({count} words)"
 msgstr ""
 
-#: kllm/ui/chat_view.py:331 kllm/ui/main_window.py:1286
+#: kllm/ui/chat_view.py:331 kllm/ui/main_window.py:1289
 msgid "You"
 msgstr ""
 
@@ -194,7 +194,7 @@ msgstr ""
 msgid "Regenerate response"
 msgstr ""
 
-#: kllm/ui/chat_view.py:443 kllm/ui/main_window.py:1085
+#: kllm/ui/chat_view.py:443 kllm/ui/main_window.py:1088
 #, python-brace-format
 msgid "{speed} tok/s ({count} tokens)"
 msgstr ""
@@ -208,7 +208,11 @@ msgstr ""
 msgid "text"
 msgstr ""
 
-#: kllm/ui/chat_view.py:496
+#: kllm/ui/chat_view.py:506 kllm/ui/chat_view.py:507
+msgid "Scroll to the end"
+msgstr ""
+
+#: kllm/ui/chat_view.py:518
 msgid ""
 "Choose an Ollama model or a Llamafile above and send your message.\n"
 "Tip: Enter sends, Shift+Enter adds a new line, and you can attach code files."
@@ -536,162 +540,166 @@ msgstr ""
 msgid "about {count} tokens"
 msgstr ""
 
-#: kllm/ui/main_window.py:908
+#: kllm/ui/main_window.py:898
+msgid "Your message is kept. Send it when the answer finishes, or stop the answer first."
+msgstr ""
+
+#: kllm/ui/main_window.py:911
 msgid "No Model Selected"
 msgstr ""
 
-#: kllm/ui/main_window.py:909
+#: kllm/ui/main_window.py:912
 msgid "Choose an Ollama model or start a Llamafile before sending."
 msgstr ""
 
-#: kllm/ui/main_window.py:916
+#: kllm/ui/main_window.py:919
 msgid "Another Llamafile Is Running"
 msgstr ""
 
-#: kllm/ui/main_window.py:918
+#: kllm/ui/main_window.py:921
 #, python-brace-format
 msgid "{current} is running, but {new} is selected."
 msgstr ""
 
-#: kllm/ui/main_window.py:923
+#: kllm/ui/main_window.py:926
 msgid "Switch and Wait"
 msgstr ""
 
-#: kllm/ui/main_window.py:924
+#: kllm/ui/main_window.py:927
 msgid "Use the Running One"
 msgstr ""
 
-#: kllm/ui/main_window.py:931
+#: kllm/ui/main_window.py:934
 #, python-brace-format
 msgid "Your message will be sent when {name} is ready."
 msgstr ""
 
-#: kllm/ui/main_window.py:949
+#: kllm/ui/main_window.py:952
 msgid "Loading Llamafile"
 msgstr ""
 
-#: kllm/ui/main_window.py:950
+#: kllm/ui/main_window.py:953
 msgid ""
 "The Llamafile server has started and is still loading the model.\n"
 "Wait a few seconds until the status bar says it is ready."
 msgstr ""
 
-#: kllm/ui/main_window.py:958
+#: kllm/ui/main_window.py:961
 msgid "Start Llamafile"
 msgstr ""
 
-#: kllm/ui/main_window.py:959
+#: kllm/ui/main_window.py:962
 msgid "Click “Start” in the top bar to start the selected Llamafile server."
 msgstr ""
 
-#: kllm/ui/main_window.py:968
+#: kllm/ui/main_window.py:971
 msgid "Model Without Image Support"
 msgstr ""
 
-#: kllm/ui/main_window.py:969
+#: kllm/ui/main_window.py:972
 #, python-brace-format
 msgid ""
 "{model} does not say it understands images, so it will probably ignore them or fail.\n"
 "Use a vision model such as moondream or llava. Send anyway?"
 msgstr ""
 
-#: kllm/ui/main_window.py:1070
+#: kllm/ui/main_window.py:1073
 #, python-brace-format
 msgid "Thinking... {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:1072
+#: kllm/ui/main_window.py:1075
 #, python-brace-format
 msgid "Loading the model into memory... {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:1073
+#: kllm/ui/main_window.py:1076
 #, python-brace-format
 msgid "Reading the prompt (about {tokens} tokens)... {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:1160
+#: kllm/ui/main_window.py:1163
 #, python-brace-format
 msgid "Done ({count} tokens, {speed} tok/s)"
 msgstr ""
 
-#: kllm/ui/main_window.py:1164
+#: kllm/ui/main_window.py:1167
 #, python-brace-format
 msgid "model loaded in {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:1168
+#: kllm/ui/main_window.py:1171
 msgid "The model returned an empty answer."
 msgstr ""
 
-#: kllm/ui/main_window.py:1177
+#: kllm/ui/main_window.py:1180
 msgid "Error:"
 msgstr ""
 
-#: kllm/ui/main_window.py:1182
+#: kllm/ui/main_window.py:1185
 #, python-brace-format
 msgid "Error: {error}"
 msgstr ""
 
-#: kllm/ui/main_window.py:1194
+#: kllm/ui/main_window.py:1197
 msgid "Generation stopped"
 msgstr ""
 
-#: kllm/ui/main_window.py:1278
+#: kllm/ui/main_window.py:1281
 msgid "Export Chat to Markdown"
 msgstr ""
 
-#: kllm/ui/main_window.py:1280
+#: kllm/ui/main_window.py:1283
 msgid "Markdown (*.md)"
 msgstr ""
 
-#: kllm/ui/main_window.py:1290
+#: kllm/ui/main_window.py:1293
 #, python-brace-format
 msgid "Attachments: {names}"
 msgstr ""
 
-#: kllm/ui/main_window.py:1296
+#: kllm/ui/main_window.py:1299
 msgid "Could Not Export Chat"
 msgstr ""
 
-#: kllm/ui/main_window.py:1298
+#: kllm/ui/main_window.py:1301
 #, python-brace-format
 msgid "Exported to {path}"
 msgstr ""
 
-#: kllm/ui/main_window.py:1306
+#: kllm/ui/main_window.py:1309
 msgid "Streaming chat with local <b>Ollama</b> models"
 msgstr ""
 
-#: kllm/ui/main_window.py:1307
+#: kllm/ui/main_window.py:1310
 msgid "Finds, starts and chats with local <b>Llamafiles</b>"
 msgstr ""
 
-#: kllm/ui/main_window.py:1308
+#: kllm/ui/main_window.py:1311
 msgid "Markdown with syntax-highlighted code blocks and one-click copy"
 msgstr ""
 
-#: kllm/ui/main_window.py:1309
+#: kllm/ui/main_window.py:1312
 msgid "Follows the Breeze Light and Breeze Dark color schemes"
 msgstr ""
 
-#: kllm/ui/main_window.py:1314
+#: kllm/ui/main_window.py:1317
 msgid "About KLLM"
 msgstr ""
 
-#: kllm/ui/main_window.py:1316
+#: kllm/ui/main_window.py:1319
 msgid "Chat and code generation with local AI models for <b>KDE Plasma</b>."
 msgstr ""
 
-#: kllm/ui/main_window.py:1318
+#: kllm/ui/main_window.py:1321
 msgid "Chats are saved only on this computer, in:"
 msgstr ""
 
-#: kllm/ui/main_window.py:1320
+#: kllm/ui/main_window.py:1323
 msgid "Settings:"
 msgstr ""
 
-#: kllm/ui/main_window.py:1321
+#: kllm/ui/main_window.py:1324
 msgid "Copyright © 2026 MarleyS439. Proprietary software, free to use."
 msgstr ""
 
