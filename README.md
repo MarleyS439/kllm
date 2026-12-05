@@ -67,7 +67,7 @@ Options (after `| bash -s --`, or with `./install.sh` from a checkout):
 2. **Chat**
    * Answers stream in as they are written; **Stop** interrupts them and **Regenerate** asks again for the last answer. While you wait, the answer shows what the model is doing: loading into memory, reading the prompt, thinking or writing.
    * Reasoning models (such as qwen3 or Qwen3.5): their reasoning appears live in a section you can collapse, and the **Reasoning** button turns it on or off for each model.
-   * Markdown with headings, lists, quotes and code blocks highlighted by Pygments, in colors that match Breeze Light or Breeze Dark.
+   * Markdown with headings, lists, quotes and code blocks highlighted by Pygments, in colors that match Breeze Light or Breeze Dark. When the model leaves out the language, KLLM detects it (Python, SQL, JSON, Bash, Java, JavaScript, C/C++, HTML and more).
    * **Code** copies the code block of an answer (or lets you pick one when there are several); another button copies the whole message.
    * Speed of each answer in tokens per second.
    * **Attach Files** (or drop files on the message box) sends text and code, PDF (needs `pdftotext`), Word, OpenDocument and PowerPoint documents as text, and images to vision models.
