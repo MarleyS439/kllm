@@ -1,0 +1,136 @@
+"""
+Provider discovery and helpers for Ollama and Llamafile.
+"""
+import os
+import shutil
+from typing import Dict, List, Any
+import requests
+
+
+SEARCH_DIRS = [
+    os.path.expanduser("~"),
+    os.path.expanduser("~/Downloads"),
+    os.path.expanduser("~/Applications"),
+    os.path.expanduser("~/Programas"),
+    os.path.expanduser("~/.llamafile"),
+    os.path.expanduser("~/Modelos"),
+]
+
+
+def list_ollama_models(base_url: str, timeout: float = 4.0) -> List[Dict[str, Any]]:
+    """Fetch installed models from Ollama GET /api/tags."""
+    url = base_url.rstrip("/") + "/api/tags"
+    resp = requests.get(url, timeout=timeout)
+    resp.raise_for_status()
+    data = resp.json()
+    models = []
+    for item in data.get("models", []):
+        name = item.get("name", "")
+        size_bytes = item.get("size", 0)
+        details = item.get("details", {}) or {}
+        models.append({
+            "name": name,
+            "size_gb": round(size_bytes / (1024 ** 3), 2) if size_bytes else 0.0,
+            "family": details.get("family", ""),
+            "param_size": details.get("parameter_size", ""),
+            "quantization": details.get("quantization_level", ""),
+        })
+    return models
+
+
+def discover_llamafiles(extra_paths: List[str] | None = None) -> List[Dict[str, Any]]:
+    """Find local .llamafile executables on disk."""
+    found: Dict[str, Dict[str, Any]] = {}
+
+    def _add_file(path: str):
+        abs_path = os.path.abspath(os.path.expanduser(path))
+        if not os.path.isfile(abs_path):
+            return
+        if abs_path in found:
+            return
+        size_mb = round(os.path.getsize(abs_path) / (1024 ** 2), 1)
+        found[abs_path] = {
+            "name": os.path.basename(abs_path),
+            "path": abs_path,
+            "size_mb": size_mb,
+            "executable": os.access(abs_path, os.X_OK),
+        }
+
+    for p in (extra_paths or []):
+        _add_file(p)
+
+    for base_dir in SEARCH_DIRS:
+        if not os.path.isdir(base_dir):
+            continue
+        try:
+            for entry in os.scandir(base_dir):
+                if entry.is_file() and entry.name.lower().endswith(".llamafile"):
+                    _add_file(entry.path)
+                elif entry.is_dir() and not entry.name.startswith("."):
+                    try:
+                        for sub in os.scandir(entry.path):
+                            if sub.is_file() and sub.name.lower().endswith(".llamafile"):
+                                _add_file(sub.path)
+                    except PermissionError:
+                        pass
+        except PermissionError:
+            pass
+
+    return sorted(found.values(), key=lambda x: x["name"].lower())
+
+
+def inspect_llamafile_format(path: str) -> Dict[str, Any]:
+    """Validate whether a file is a Cosmopolitan APE, native ELF, or plain PE."""
+    try:
+        with open(path, "rb") as f:
+            magic = f.read(16)
+    except OSError as e:
+        return {"valid": False, "kind": "error", "error": str(e)}
+
+    is_ape = magic.startswith(b"MZqFpD") or magic.startswith(b"jartsr")
+    is_elf = magic.startswith(b"\x7fELF")
+    is_pe_only = magic.startswith(b"MZ") and not is_ape
+
+    ape_loader = shutil.which("ape") or ""
+    wine_binfmt = os.path.exists("/proc/sys/fs/binfmt_misc/DOSWin")
+    ape_binfmt = os.path.exists("/proc/sys/fs/binfmt_misc/APE")
+
+    if is_ape:
+        kind = "ape"
+    elif is_elf:
+        kind = "elf"
+    elif is_pe_only:
+        kind = "pe"
+    else:
+        kind = "unknown"
+
+    return {
+        "valid": is_ape or is_elf,
+        "kind": kind,
+        "is_ape": is_ape,
+        "is_elf": is_elf,
+        "ape_loader": ape_loader,
+        "binfmt_wine_conflict": wine_binfmt and not ape_binfmt,
+    }
+
+
+def check_llamafile_server(base_url: str, timeout: float = 1.5) -> Dict[str, Any]:
+    """Check if an OpenAI-compatible Llamafile server is reachable."""
+    base = base_url.rstrip("/")
+    try:
+        resp = requests.get(f"{base}/v1/models", timeout=timeout)
+        if resp.status_code == 200:
+            data = resp.json()
+            models = [m.get("id", "") for m in data.get("data", []) if m.get("id")]
+            return {"online": True, "loading": False, "models": models or ["llamafile"]}
+    except Exception:
+        pass
+    try:
+        resp = requests.get(f"{base}/health", timeout=timeout)
+        if resp.status_code == 200:
+            return {"online": True, "loading": False, "models": ["llamafile"]}
+        if resp.status_code == 503:
+            return {"online": False, "loading": True, "models": []}
+    except Exception:
+        pass
+    return {"online": False, "loading": False, "models": []}
