@@ -58,8 +58,39 @@ def list_ollama_models(base_url: str, timeout: float = 4.0) -> List[Dict[str, An
             "family": details.get("family", ""),
             "param_size": details.get("parameter_size", ""),
             "quantization": details.get("quantization_level", ""),
+            "capabilities": item.get("capabilities") or [],
+            "context_length": int(details.get("context_length") or 0),
         })
     return models
+
+
+def list_ollama_running(base_url: str, timeout: float = 2.0) -> List[Dict[str, Any]]:
+    """Models Ollama currently holds in memory (GET /api/ps)."""
+    url = base_url.rstrip("/") + "/api/ps"
+    resp = requests.get(url, timeout=timeout)
+    resp.raise_for_status()
+    running = []
+    for item in resp.json().get("models", []) or []:
+        size = int(item.get("size") or 0)
+        vram = int(item.get("size_vram") or 0)
+        running.append({
+            "name": item.get("name") or item.get("model", ""),
+            "size_gb": round(size / (1024 ** 3), 2) if size else 0.0,
+            "gpu_percent": round(100 * vram / size) if size else 0,
+            "expires_at": item.get("expires_at", ""),
+            "context_length": int(item.get("context_length") or 0),
+        })
+    return running
+
+
+def ollama_model_status(base_url: str, model: str, timeout: float = 2.0) -> Dict[str, Any]:
+    """Is Ollama reachable, and is `model` loaded in memory?"""
+    try:
+        running = list_ollama_running(base_url, timeout=timeout)
+    except Exception as e:
+        return {"online": False, "loaded": False, "error": str(e), "running": []}
+    match = next((r for r in running if r["name"] == model), None)
+    return {"online": True, "loaded": match is not None, "info": match or {}, "running": running}
 
 
 def discover_llamafiles(extra_paths: List[str] | None = None) -> List[Dict[str, Any]]:
@@ -145,8 +176,13 @@ def check_llamafile_server(base_url: str, timeout: float = 1.5) -> Dict[str, Any
         resp = requests.get(f"{base}/v1/models", timeout=timeout)
         if resp.status_code == 200:
             data = resp.json()
-            models = [m.get("id", "") for m in data.get("data", []) if m.get("id")]
+            models = [m.get("id", "") for m in data.get("data", []) or [] if m.get("id")]
+            if not models:  # newer llama.cpp servers also list {"models": [{"name": ...}]}
+                models = [m.get("name", "") for m in data.get("models", []) or [] if m.get("name")]
+            models = [os.path.basename(m) if m.startswith("/zip/") else m for m in models]
             return {"online": True, "loading": False, "models": models or ["llamafile"]}
+        if resp.status_code == 503:
+            return {"online": False, "loading": True, "models": []}
     except Exception:
         pass
     try:

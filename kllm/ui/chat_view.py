@@ -2,21 +2,25 @@
 """
 Chat timeline view with Breeze-styled message cards and Pygments code highlighting.
 """
-from typing import List
+from typing import Any, Dict, List
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QPalette
+from PyQt6.QtGui import QIcon, QPalette, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMenu,
+    QPlainTextEdit,
     QScrollArea,
     QSizePolicy,
     QTextBrowser,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
+
+from kllm.core.attachments import human_size
 
 from kllm.core.markdown_render import extract_code_blocks, render_markdown_html
 from kllm.core.models import ChatMessage
@@ -52,6 +56,180 @@ class _AutoResizeBrowser(QTextBrowser):
         super().resizeEvent(event)
         self.document().setTextWidth(self.viewport().width())
         self._update_height()
+
+
+def _muted_color() -> str:
+    return QApplication.palette().color(QPalette.ColorRole.PlaceholderText).name()
+
+
+def _mid_color() -> str:
+    return QApplication.palette().color(QPalette.ColorRole.Mid).name()
+
+
+def assistant_icon() -> QIcon:
+    """The KLLM application icon, used as the assistant's avatar."""
+    icon = QApplication.windowIcon()
+    if icon.isNull():
+        icon = breeze_icon("io.github.marleys439.kllm", "dialog-messages")
+    return icon
+
+
+def attachment_icon(att: Dict[str, Any]) -> QIcon:
+    name = att.get("name", "").lower()
+    if att.get("kind") == "image":
+        return breeze_icon("image-x-generic")
+    if name.endswith(".pdf"):
+        return breeze_icon("application-pdf", "text-x-generic")
+    if name.endswith((".docx", ".odt", ".pptx", ".odp", ".ods")):
+        return breeze_icon("x-office-document", "text-x-generic")
+    return breeze_icon("text-x-generic")
+
+
+def attachment_summary(att: Dict[str, Any]) -> str:
+    if att.get("kind") == "image":
+        return _("{name} (image, {size})").format(
+            name=att.get("name", ""), size=human_size(int(att.get("bytes", 0)))
+        )
+    text = _("{name} ({count} characters)").format(
+        name=att.get("name", ""), count=f"{int(att.get('chars', 0)):,}".replace(",", ".")
+    )
+    if att.get("truncated"):
+        text += " — " + _("truncated")
+    return text
+
+
+class AttachmentChip(QFrame):
+    """A small pill with a file icon and name; optionally removable."""
+
+    remove_requested = pyqtSignal()
+
+    def __init__(self, att: Dict[str, Any], removable: bool = False, parent=None):
+        super().__init__(parent)
+        self.setObjectName("metricPill")
+        self.setStyleSheet(get_pill_stylesheet())
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(6, 2, 4 if removable else 8, 2)
+        lay.setSpacing(5)
+        ico = QLabel()
+        ico.setPixmap(attachment_icon(att).pixmap(14, 14))
+        lay.addWidget(ico)
+        label = QLabel(att.get("name", ""))
+        lay.addWidget(label)
+        self.setToolTip(attachment_summary(att))
+        if removable:
+            btn = create_tool_button("edit-delete-remove", _("Remove attachment"), "list-remove", size=18, icon_size=12)
+            btn.clicked.connect(self.remove_requested.emit)
+            lay.addWidget(btn)
+
+
+class ActivityIndicator(QWidget):
+    """Animated dots plus a line of text: what the model is doing right now."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 2, 0, 2)
+        lay.setSpacing(8)
+        self.dots = QLabel()
+        self.dots.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(self.dots)
+        self.label = QLabel()
+        self.label.setStyleSheet(f"color: {_muted_color()};")
+        lay.addWidget(self.label)
+        lay.addStretch()
+        self._step = 0
+        self._timer = QTimer(self)
+        self._timer.setInterval(320)
+        self._timer.timeout.connect(self._tick)
+        self._tick()
+
+    def start(self, text: str):
+        self.label.setText(text)
+        if not self._timer.isActive():
+            self._timer.start()
+        self.setVisible(True)
+
+    def set_text(self, text: str):
+        self.label.setText(text)
+
+    def stop(self):
+        self._timer.stop()
+        self.setVisible(False)
+
+    def _tick(self):
+        accent = QApplication.palette().color(QPalette.ColorRole.Highlight).name()
+        dim = QApplication.palette().color(QPalette.ColorRole.Mid).name()
+        parts = []
+        for i in range(3):
+            color = accent if i == self._step % 3 else dim
+            parts.append(f'<span style="color:{color}; font-size:16px;">●</span>')
+        self.dots.setText("&nbsp;".join(parts))
+        self._step += 1
+
+
+class ThinkingPanel(QWidget):
+    """Collapsible view of the model's reasoning."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        self.toggle = QToolButton()
+        self.toggle.setAutoRaise(True)
+        self.toggle.setCheckable(True)
+        self.toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.toggle.toggled.connect(self._on_toggled)
+        lay.addWidget(self.toggle)
+        self.view = QPlainTextEdit()
+        self.view.setReadOnly(True)
+        self.view.setFrameShape(QFrame.Shape.NoFrame)
+        self.view.setStyleSheet(
+            f"QPlainTextEdit {{ color: {_muted_color()}; font-style: italic;"
+            f" border-left: 2px solid {_mid_color()}; padding-left: 6px; background: transparent; }}"
+        )
+        self.view.setVisible(False)
+        lay.addWidget(self.view)
+        self._text = ""
+        self._live = False
+        self.setVisible(False)
+
+    def set_text(self, text: str, live: bool = False):
+        self._text = text
+        self._live = live
+        self.setVisible(bool(text.strip()))
+        if live:
+            self.toggle.setText(_("Thinking..."))
+            if not self.toggle.isChecked():
+                self.toggle.setChecked(True)
+        else:
+            words = len(text.split())
+            self.toggle.setText(_("Reasoning ({count} words)").format(count=words))
+        bar = self.view.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum() - 4
+        self.view.setPlainText(text)
+        self._fit_height()
+        if live or at_end:
+            self.view.moveCursor(QTextCursor.MoveOperation.End)
+            bar.setValue(bar.maximum())
+
+    def _fit_height(self):
+        lines = max(1, int(self.view.document().size().height()))
+        height = lines * self.view.fontMetrics().lineSpacing() + 12
+        self.view.setFixedHeight(min(200, height))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._text:
+            self._fit_height()
+
+    def collapse(self):
+        self.toggle.setChecked(False)
+
+    def _on_toggled(self, checked: bool):
+        self.toggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)
+        self.view.setVisible(checked)
 
 
 class MessageCard(QFrame):
@@ -90,8 +268,8 @@ class MessageCard(QFrame):
         header.setSpacing(6)
 
         icon_lbl = QLabel()
-        ico_name = "user-identity" if is_user else "applications-science"
-        icon_lbl.setPixmap(breeze_icon(ico_name).pixmap(16, 16))
+        icon = breeze_icon("user-identity") if is_user else assistant_icon()
+        icon_lbl.setPixmap(icon.pixmap(16, 16))
         header.addWidget(icon_lbl)
 
         role_lbl = QLabel(_("You") if is_user else "KLLM")
@@ -148,18 +326,60 @@ class MessageCard(QFrame):
 
         layout.addLayout(header)
 
+        self.activity = ActivityIndicator()
+        self.activity.setVisible(False)
+        layout.addWidget(self.activity)
+
+        self.thinking_panel = ThinkingPanel()
+        layout.addWidget(self.thinking_panel)
+        if self.message.thinking:
+            self.thinking_panel.set_text(self.message.thinking)
+
         # Body browser
         self.browser = _AutoResizeBrowser()
         layout.addWidget(self.browser)
 
+        if self.message.attachments:
+            chips = QHBoxLayout()
+            chips.setSpacing(6)
+            for att in self.message.attachments:
+                chips.addWidget(AttachmentChip(att))
+            chips.addStretch()
+            layout.addLayout(chips)
+
     def set_content(self, text: str):
         self._raw_text = text
         self.message.content = text
+        self.browser.setVisible(bool(text) or self.activity.isHidden())
         dark = is_dark_theme()
         html_body = render_markdown_html(text, dark=dark)
         self.browser.setHtml(html_body)
         blocks = extract_code_blocks(text)
         self.copy_code_btn.setVisible(len(blocks) > 0)
+
+    def set_thinking(self, text: str, live: bool = False):
+        self.message.thinking = text
+        self.thinking_panel.set_text(text, live=live)
+
+    def start_activity(self, text: str):
+        self.activity.start(text)
+        if not self._raw_text:
+            self.browser.setVisible(False)
+
+    def set_activity_text(self, text: str):
+        self.activity.set_text(text)
+
+    def stop_activity(self):
+        self.activity.stop()
+        self.browser.setVisible(True)
+        if self.message.thinking:
+            self.thinking_panel.set_text(self.message.thinking)
+            if self._raw_text.strip():
+                self.thinking_panel.collapse()
+
+    def set_live_stats(self, text: str):
+        self.speed_lbl.setText(text)
+        self.speed_pill.setVisible(bool(text))
 
     def set_stats(self, tok_s: float, eval_count: int):
         if tok_s > 0:

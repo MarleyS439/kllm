@@ -11,11 +11,13 @@ from PyQt6.QtCore import QThread, QObject, QProcess, pyqtSignal
 
 from kllm.i18n import _
 from kllm.core.providers import (
+    ollama_model_status,
     list_ollama_models,
     discover_llamafiles,
     check_llamafile_server,
     inspect_llamafile_format,
 )
+from kllm.core.reasoning import ThinkSplitter
 
 
 class ModelListWorker(QThread):
@@ -47,8 +49,44 @@ class ModelListWorker(QThread):
             )
 
 
+class StatusWorker(QThread):
+    """One background check of the selected engine; never blocks the window."""
+
+    status_ready = pyqtSignal(dict)
+
+    def __init__(self, provider: str, ollama_url: str, model: str, llamafile_url: str):
+        super().__init__()
+        self.provider = provider
+        self.ollama_url = ollama_url
+        self.model = model
+        self.llamafile_url = llamafile_url
+
+    def run(self):
+        if self.provider == "ollama":
+            info = ollama_model_status(self.ollama_url, self.model)
+        else:
+            info = check_llamafile_server(self.llamafile_url, timeout=1.0)
+        info["provider"] = self.provider
+        info["model"] = self.model
+        self.status_ready.emit(info)
+
+
+def _http_error_message(resp) -> str:
+    """The server's own error text (llama.cpp and Ollama send JSON), else the status line."""
+    try:
+        data = resp.json()
+        err = data.get("error", data)
+        if isinstance(err, dict):
+            err = err.get("message") or err
+        return f"HTTP {resp.status_code}: {err}"
+    except Exception:
+        text = (resp.text or "").strip()[:300]
+        return f"HTTP {resp.status_code}: {text or resp.reason}"
+
+
 class ChatStreamWorker(QThread):
     token_received = pyqtSignal(str)
+    thinking_received = pyqtSignal(str)
     finished_stats = pyqtSignal(dict)
     error = pyqtSignal(str)
 
@@ -57,9 +95,10 @@ class ChatStreamWorker(QThread):
         provider: str,
         base_url: str,
         model: str,
-        messages: List[Dict[str, str]],
+        messages: List[Dict[str, Any]],
         temperature: float = 0.7,
         max_tokens: int = 4096,
+        num_ctx: int = 0,
     ):
         super().__init__()
         self.provider = provider
@@ -68,7 +107,9 @@ class ChatStreamWorker(QThread):
         self.messages = messages
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.num_ctx = num_ctx
         self._aborted = False
+        self._splitter = ThinkSplitter()
 
     def abort(self):
         self._aborted = True
@@ -83,25 +124,47 @@ class ChatStreamWorker(QThread):
 
             if not self._aborted:
                 self.finished_stats.emit(stats)
+        except requests.ConnectionError:
+            if not self._aborted:
+                self.error.emit(
+                    _("Could not connect to {url}. Is the server running?").format(url=self.base_url)
+                )
+        except requests.Timeout:
+            if not self._aborted:
+                self.error.emit(_("The server did not answer in time."))
         except Exception as e:
             if not self._aborted:
                 self.error.emit(str(e))
 
+    def _emit_parts(self, parts):
+        for kind, text in parts:
+            if kind == "thinking":
+                self.thinking_received.emit(text)
+            else:
+                self.token_received.emit(text)
+
+    def _emit_content(self, content: str):
+        if content:
+            self._emit_parts(self._splitter.feed(content))
+
     def _run_ollama(self, start_t: float) -> Dict[str, Any]:
         url = f"{self.base_url}/api/chat"
+        options: Dict[str, Any] = {
+            "temperature": self.temperature,
+            "num_predict": self.max_tokens,
+        }
+        if self.num_ctx:
+            options["num_ctx"] = self.num_ctx
         payload = {
             "model": self.model,
             "messages": self.messages,
             "stream": True,
-            "options": {
-                "temperature": self.temperature,
-                "num_predict": self.max_tokens,
-            },
+            "options": options,
         }
-        eval_count = 0
-        eval_duration_ns = 0
-        with requests.post(url, json=payload, stream=True, timeout=(10, 300)) as resp:
-            resp.raise_for_status()
+        final: Dict[str, Any] = {}
+        with requests.post(url, json=payload, stream=True, timeout=(10, 600)) as resp:
+            if resp.status_code >= 400:
+                raise RuntimeError(_http_error_message(resp))
             for raw_bytes in resp.iter_lines(decode_unicode=False):
                 if self._aborted:
                     break
@@ -111,21 +174,26 @@ class ChatStreamWorker(QThread):
                 chunk = json.loads(raw_line)
                 if "error" in chunk:
                     raise RuntimeError(chunk["error"])
-                msg = chunk.get("message", {})
-                content = msg.get("content", "")
-                if content:
-                    self.token_received.emit(content)
+                msg = chunk.get("message", {}) or {}
+                thinking = msg.get("thinking", "")
+                if thinking:
+                    self.thinking_received.emit(thinking)
+                self._emit_content(msg.get("content", ""))
                 if chunk.get("done"):
-                    eval_count = chunk.get("eval_count", 0)
-                    eval_duration_ns = chunk.get("eval_duration", 0)
+                    final = chunk
                     break
 
+        self._emit_parts(self._splitter.flush())
+        eval_count = final.get("eval_count", 0)
+        eval_duration_ns = final.get("eval_duration", 0)
         elapsed_ms = (time.monotonic() - start_t) * 1000.0
         tok_s = (eval_count / (eval_duration_ns / 1e9)) if eval_duration_ns > 0 else 0.0
         return {
             "eval_count": eval_count,
             "tokens_per_sec": round(tok_s, 1),
             "duration_ms": round(elapsed_ms, 0),
+            "prompt_tokens": final.get("prompt_eval_count", 0),
+            "load_ms": round(final.get("load_duration", 0) / 1e6, 0),
         }
 
     def _run_openai_compat(self, start_t: float) -> Dict[str, Any]:
@@ -138,10 +206,15 @@ class ChatStreamWorker(QThread):
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "stop": stop_tokens,
+            "stream_options": {"include_usage": True},
         }
         approx_tokens = 0
-        with requests.post(url, json=payload, stream=True, timeout=(10, 300)) as resp:
-            resp.raise_for_status()
+        first_token_t = 0.0
+        usage: Dict[str, Any] = {}
+        timings: Dict[str, Any] = {}
+        with requests.post(url, json=payload, stream=True, timeout=(10, 600)) as resp:
+            if resp.status_code >= 400:
+                raise RuntimeError(_http_error_message(resp))
             for raw_bytes in resp.iter_lines(decode_unicode=False):
                 if self._aborted:
                     break
@@ -150,27 +223,46 @@ class ChatStreamWorker(QThread):
                 raw_line = raw_bytes.decode("utf-8", errors="replace")
                 if raw_line.startswith("data: "):
                     data_str = raw_line[6:].strip()
+                elif raw_line.startswith("{"):  # some servers send a bare JSON error
+                    data_str = raw_line
                 else:
                     continue
                 if data_str == "[DONE]":
                     break
                 chunk = json.loads(data_str)
+                if "error" in chunk:
+                    err = chunk["error"]
+                    raise RuntimeError(err.get("message", err) if isinstance(err, dict) else err)
+                usage = chunk.get("usage") or usage
+                timings = chunk.get("timings") or timings
                 choices = chunk.get("choices", [])
-                if choices:
-                    delta = choices[0].get("delta", {})
-                    content = delta.get("content", "")
-                    if content:
-                        for tok in stop_tokens:
-                            content = content.replace(tok, "")
-                        if content:
-                            approx_tokens += 1
-                            self.token_received.emit(content)
+                if not choices:
+                    continue
+                delta = choices[0].get("delta", {}) or {}
+                reasoning = delta.get("reasoning_content") or delta.get("reasoning") or ""
+                content = delta.get("content") or ""
+                for tok in stop_tokens:
+                    content = content.replace(tok, "")
+                if reasoning or content:
+                    approx_tokens += 1
+                    if not first_token_t:
+                        first_token_t = time.monotonic()
+                if reasoning:
+                    self.thinking_received.emit(reasoning)
+                self._emit_content(content)
 
-        elapsed_s = max(time.monotonic() - start_t, 0.001)
+        self._emit_parts(self._splitter.flush())
+        now = time.monotonic()
+        eval_count = int(timings.get("predicted_n") or usage.get("completion_tokens") or approx_tokens)
+        tok_s = float(timings.get("predicted_per_second") or 0.0)
+        if not tok_s and first_token_t:
+            tok_s = approx_tokens / max(now - first_token_t, 0.001)
         return {
-            "eval_count": approx_tokens,
-            "tokens_per_sec": round(approx_tokens / elapsed_s, 1),
-            "duration_ms": round(elapsed_s * 1000.0, 0),
+            "eval_count": eval_count,
+            "tokens_per_sec": round(tok_s, 1),
+            "duration_ms": round((now - start_t) * 1000.0, 0),
+            "prompt_tokens": int(timings.get("prompt_n") or usage.get("prompt_tokens") or 0),
+            "load_ms": 0,
         }
 
 
@@ -188,6 +280,9 @@ class LlamafileProcessManager(QObject):
         self.process.errorOccurred.connect(self._on_error)
         self.current_path = ""
         self._stopping = False
+        self._program = ""
+        self._args: List[str] = []
+        self._nobrowser_rejected = False
 
     def is_running(self) -> bool:
         return self.process.state() != QProcess.ProcessState.NotRunning
@@ -230,7 +325,7 @@ class LlamafileProcessManager(QObject):
                         name=name, loader=ape_loader, port=port
                     ),
                 )
-                self.process.start(ape_loader, [path, *server_args])
+                self._launch(ape_loader, [path, *server_args])
             else:
                 # Fallback: execute as POSIX shell polyglot to bypass binfmt_misc Wine handler
                 self.status_changed.emit(
@@ -239,7 +334,7 @@ class LlamafileProcessManager(QObject):
                         name=name, port=port
                     ),
                 )
-                self.process.start("/bin/sh", [path, *server_args])
+                self._launch("/bin/sh", [path, *server_args])
             return
 
         # Native ELF binary
@@ -253,7 +348,13 @@ class LlamafileProcessManager(QObject):
         self.status_changed.emit(
             True, _("Starting {name} on port {port}...").format(name=name, port=port)
         )
-        self.process.start(path, server_args)
+        self._launch(path, server_args)
+
+    def _launch(self, program: str, args: List[str]):
+        self._program = program
+        self._args = list(args)
+        self._nobrowser_rejected = False
+        self.process.start(program, args)
 
     def stop_llamafile(self):
         if not self.is_running():
@@ -269,10 +370,24 @@ class LlamafileProcessManager(QObject):
         data = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
         for line in data.splitlines():
             if line.strip():
+                if "invalid argument: --nobrowser" in line:
+                    self._nobrowser_rejected = True
                 self.log_line.emit(line)
 
     def _on_finished(self, exit_code, exit_status):
         if self._stopping:
+            return
+        self._on_output()
+        if self._nobrowser_rejected and "--nobrowser" in self._args:
+            # llamafile 0.10 and newer dropped --nobrowser (--server never opens a browser).
+            args = [a for a in self._args if a != "--nobrowser"]
+            self.status_changed.emit(
+                True,
+                _("Restarting {name} without --nobrowser (newer llamafile)...").format(
+                    name=os.path.basename(self.current_path)
+                ),
+            )
+            self._launch(self._program, args)
             return
         self.status_changed.emit(
             False, _("Llamafile exited (code {code})").format(code=exit_code)

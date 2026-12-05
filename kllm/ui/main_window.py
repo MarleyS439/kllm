@@ -4,11 +4,12 @@ Main Window for KLLM — Native KDE Plasma Ollama & Llamafile Chat Studio.
 """
 import html
 import os
+import time
 from datetime import datetime
 from typing import Any, Dict, List
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QKeyEvent
+from PyQt6.QtGui import QAction, QDragEnterEvent, QDropEvent, QKeyEvent
 from PyQt6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -35,18 +36,55 @@ from kllm.core.models import (
     match_preset,
     preset_prompt,
 )
+from kllm.core.attachments import (
+    AttachmentError,
+    build_api_messages,
+    estimate_tokens,
+    load_attachment,
+)
 from kllm.core.storage import conversations_file, settings_file
 from kllm.i18n import _
 from kllm.core.providers import check_llamafile_server
 from kllm.core.storage import StorageManager
-from kllm.core.workers import ChatStreamWorker, LlamafileProcessManager, ModelListWorker
-from kllm.ui.chat_view import ChatView, MessageCard
+from kllm.core.workers import (
+    ChatStreamWorker,
+    LlamafileProcessManager,
+    ModelListWorker,
+    StatusWorker,
+)
+from kllm.ui.chat_view import AttachmentChip, ChatView, MessageCard
+from kllm.ui.status_indicator import ModelStatusIndicator
 from kllm.ui.sidebar import Sidebar
 from kllm.ui.theme import breeze_icon, create_tool_button
 
 
 class PromptInput(QPlainTextEdit):
     send_triggered = pyqtSignal()
+    files_dropped = pyqtSignal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, event: QDragEnterEvent):
+        if event.mimeData().hasUrls() and any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+            return
+        super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+            return
+        super().dragMoveEvent(event)
+
+    def dropEvent(self, event: QDropEvent):
+        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            event.acceptProposedAction()
+            self.files_dropped.emit(paths)
+            return
+        super().dropEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -74,7 +112,24 @@ class MainWindow(QMainWindow):
         self._model_worker: ModelListWorker | None = None
         self._active_card: MessageCard | None = None
         self._stream_buffer: str = ""
+        self._thinking_buffer: str = ""
         self._pending_render = False
+        self._pending_attachments: List[Dict[str, Any]] = []
+
+        # Generation progress, for the activity line and the live speed pill
+        self._generating = False
+        self._gen_provider = ""
+        self._gen_phase = ""  # "waiting" | "thinking" | "writing"
+        self._gen_start = 0.0
+        self._gen_first_t = 0.0
+        self._gen_chunks = 0
+        self._gen_prompt_tokens = 0
+        self._gen_cold_start = False
+
+        # Engine status (polled in the background)
+        self._status_worker: StatusWorker | None = None
+        self._ollama_status: Dict[str, Any] = {}
+        self._status_pending = False
 
         self.llama_manager = LlamafileProcessManager(self)
         self.llama_manager.status_changed.connect(self._on_llama_status_changed)
@@ -82,9 +137,13 @@ class MainWindow(QMainWindow):
         self.llama_manager.crashed.connect(self._on_llama_crashed)
         self._llama_logs: List[str] = []
 
-        self._llama_poll_timer = QTimer(self)
-        self._llama_poll_timer.setInterval(1200)
-        self._llama_poll_timer.timeout.connect(self._poll_llamafile_ready)
+        self._status_timer = QTimer(self)
+        self._status_timer.setInterval(4000)
+        self._status_timer.timeout.connect(self._request_status)
+
+        self._activity_timer = QTimer(self)
+        self._activity_timer.setInterval(250)
+        self._activity_timer.timeout.connect(self._update_activity)
 
         self._render_timer = QTimer(self)
         self._render_timer.setInterval(45)
@@ -93,6 +152,7 @@ class MainWindow(QMainWindow):
         self._init_ui()
         self._load_conversation(self.active_conv)
         self.refresh_models()
+        self._status_timer.start()
 
     def _init_ui(self):
         # Menus
@@ -183,6 +243,9 @@ class MainWindow(QMainWindow):
         self.refresh_btn = create_tool_button("view-refresh", _("Refresh model list (F5)"))
         self.refresh_btn.clicked.connect(self.refresh_models)
         top_bar.addWidget(self.refresh_btn)
+
+        self.status_indicator = ModelStatusIndicator()
+        top_bar.addWidget(self.status_indicator)
 
         self.llama_start_btn = create_tool_button(
             "system-run", _("Start the selected Llamafile server"), text=_("Start")
@@ -281,10 +344,21 @@ class MainWindow(QMainWindow):
         )
         self.prompt_edit.setFixedHeight(86)
         self.prompt_edit.send_triggered.connect(self._send_message)
+        self.prompt_edit.files_dropped.connect(self._add_attachments)
+
+        self.attach_bar = QWidget()
+        self.attach_bar_layout = QHBoxLayout(self.attach_bar)
+        self.attach_bar_layout.setContentsMargins(0, 0, 0, 0)
+        self.attach_bar_layout.setSpacing(6)
+        self.attach_bar.setVisible(False)
+        comp_layout.addWidget(self.attach_bar)
         comp_layout.addWidget(self.prompt_edit)
 
         comp_actions = QHBoxLayout()
-        self.attach_btn = QPushButton(_("Attach Code / File"))
+        self.attach_btn = QPushButton(_("Attach Files"))
+        self.attach_btn.setToolTip(
+            _("Text, code, PDF, office documents and images. You can also drop files on the message box.")
+        )
         self.attach_btn.setIcon(breeze_icon("mail-attachment", "document-open"))
         self.attach_btn.clicked.connect(self._attach_file)
         comp_actions.addWidget(self.attach_btn)
@@ -389,6 +463,8 @@ class MainWindow(QMainWindow):
         self.model_combo.setCurrentIndex(selected_idx)
         self.model_combo.blockSignals(False)
         self._sync_conv_model()
+        self._update_indicator()
+        self._request_status()
 
     def _on_provider_changed(self):
         provider = self.provider_combo.currentData()
@@ -399,6 +475,9 @@ class MainWindow(QMainWindow):
 
     def _on_model_changed(self):
         self._sync_conv_model()
+        self._ollama_status = {}
+        self._update_indicator()
+        self._request_status()
         self._save_all()
 
     def _sync_conv_model(self):
@@ -409,7 +488,6 @@ class MainWindow(QMainWindow):
 
     def _toggle_llamafile_server(self):
         if self.llama_manager.is_running():
-            self._llama_poll_timer.stop()
             self.llama_manager.stop_llamafile()
             return
         data = self.model_combo.currentData() or ""
@@ -428,12 +506,14 @@ class MainWindow(QMainWindow):
         if running:
             self.llama_start_btn.setText(_("Stop"))
             self.llama_start_btn.setIcon(breeze_icon("process-stop"))
-            self._llama_poll_timer.start()
+            self.llamafile_server_info = {"online": False, "loading": True, "models": []}
+            self._status_timer.setInterval(1000)
+            self._update_indicator()
         else:
-            self._llama_poll_timer.stop()
             self.llama_start_btn.setText(_("Start"))
             self.llama_start_btn.setIcon(breeze_icon("system-run"))
             self.llamafile_server_info = {"online": False, "loading": False, "models": []}
+            self._status_timer.setInterval(4000)
             self._populate_model_combo()
 
     def _on_llama_crashed(self, exit_code: int):
@@ -450,24 +530,111 @@ class MainWindow(QMainWindow):
         if len(self._llama_logs) > 50:
             self._llama_logs = self._llama_logs[-50:]
         if "listening" in line.lower():
-            self._poll_llamafile_ready()
+            self._request_status()
 
-    def _poll_llamafile_ready(self):
-        if not self.llama_manager.is_running():
-            self._llama_poll_timer.stop()
+    # ------------------------------------------------------------ engine status
+    def _llamafile_url(self) -> str:
+        return f"http://127.0.0.1:{self.llama_port_spin.value()}"
+
+    def _ollama_url(self) -> str:
+        return self.ollama_url_edit.text().strip() or "http://localhost:11434"
+
+    def _request_status(self):
+        """Check the selected engine in a background thread (never blocks the window)."""
+        if self._status_worker and self._status_worker.isRunning():
+            self._status_pending = True
             return
-        llama_url = f"http://127.0.0.1:{self.llama_port_spin.value()}"
-        info = check_llamafile_server(llama_url, timeout=0.8)
-        self.llamafile_server_info = info
+        provider = self.provider_combo.currentData() or "ollama"
+        model = self.model_combo.currentData() or ""
+        self._status_worker = StatusWorker(provider, self._ollama_url(), model, self._llamafile_url())
+        self._status_worker.status_ready.connect(self._on_status_ready)
+        self._status_worker.finished.connect(self._on_status_worker_done)
+        self._status_worker.start()
+
+    def _on_status_worker_done(self):
+        if self._status_pending:
+            self._status_pending = False
+            QTimer.singleShot(0, self._request_status)
+
+    def _on_status_ready(self, info: dict):
+        provider = self.provider_combo.currentData() or "ollama"
+        if info.get("provider") != provider:
+            return
+        if provider == "ollama":
+            if info.get("model") != (self.model_combo.currentData() or ""):
+                return
+            self._ollama_status = info
+        else:
+            was_online = self.llamafile_server_info.get("online")
+            self.llamafile_server_info = info
+            if info.get("online") and not was_online:
+                self._status_timer.setInterval(4000)
+                self._populate_model_combo()
+                self.statusBar().showMessage(
+                    _("Llamafile server ready on port {port}.").format(port=self.llama_port_spin.value()),
+                    4000,
+                )
+        self._update_indicator()
+
+    def _update_indicator(self):
+        ind = self.status_indicator
+        provider = self.provider_combo.currentData() or "ollama"
+        model = self.model_combo.currentData() or ""
+        if self._generating:
+            if self._gen_phase == "waiting" and self._gen_cold_start:
+                ind.set_state("loading", _("Loading model into memory..."))
+            elif self._gen_phase == "thinking":
+                ind.set_state("busy", _("Thinking..."))
+            elif self._gen_phase == "writing":
+                ind.set_state("busy", _("Writing..."))
+            else:
+                ind.set_state("busy", _("Reading the prompt..."))
+            return
+
+        if provider == "ollama":
+            st = self._ollama_status
+            if not model:
+                ind.set_state("stopped", _("No model"))
+            elif not st:
+                ind.set_state("idle", _("Checking..."))
+            elif not st.get("online"):
+                ind.set_state(
+                    "offline",
+                    _("Ollama offline"),
+                    _("Ollama is not answering at {url}.").format(url=self._ollama_url()),
+                )
+            elif st.get("loaded"):
+                info = st.get("info", {})
+                tip = _("{model} is loaded in memory ({size} GB, {gpu}% on the GPU).").format(
+                    model=model, size=info.get("size_gb", 0), gpu=info.get("gpu_percent", 0)
+                )
+                ind.set_state("ready", _("Loaded in memory"), tip)
+            else:
+                others = [r["name"] for r in st.get("running", [])]
+                tip = _("Ollama loads the model when you send the first message; that can take a while.")
+                if others:
+                    tip += "\n" + _("In memory now: {models}").format(models=", ".join(others))
+                ind.set_state("idle", _("Not loaded"), tip)
+            return
+
+        info = self.llamafile_server_info
         if info.get("online"):
-            self._llama_poll_timer.stop()
-            self._populate_model_combo()
-            self.statusBar().showMessage(
-                _("Llamafile server ready on port {port}.").format(port=self.llama_port_spin.value()),
-                4000,
+            names = ", ".join(info.get("models") or [])
+            ind.set_state(
+                "ready",
+                _("Server ready"),
+                _("Llamafile server on port {port}: {models}").format(
+                    port=self.llama_port_spin.value(), models=names
+                ),
             )
-        elif info.get("loading"):
-            self.statusBar().showMessage(_("Llamafile is loading the model into memory..."), 2000)
+        elif self.llama_manager.is_running() or info.get("loading"):
+            ind.set_state(
+                "loading",
+                _("Loading model..."),
+                _("The Llamafile server is starting and loading the model into memory."),
+            )
+        else:
+            ind.set_state("stopped", _("Stopped"), _("Click \u201cStart\u201d to run the selected Llamafile."))
 
     def _pick_llamafile(self):
         path, _selected_filter = QFileDialog.getOpenFileName(
@@ -520,30 +687,66 @@ class MainWindow(QMainWindow):
         StorageManager.save_settings(self.settings)
 
     def _attach_file(self):
-        path, _selected_filter = QFileDialog.getOpenFileName(
+        paths, _selected_filter = QFileDialog.getOpenFileNames(
             self,
-            _("Attach Code or Text"),
+            _("Attach Files"),
             os.path.expanduser("~"),
-            _("All files (*)"),
+            _("Supported files (*.txt *.md *.py *.js *.ts *.json *.c *.cpp *.h *.java *.rs *.go *.sh *.html *.css *.xml *.yaml *.yml *.toml *.ini *.csv *.log *.pdf *.docx *.odt *.ods *.odp *.pptx *.png *.jpg *.jpeg *.webp *.gif *.bmp);;All files (*)"),
         )
-        if not path:
-            return
-        try:
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
-                content = f.read(60000)
-            ext = os.path.splitext(path)[1].lstrip(".")
-            fname = os.path.basename(path)
-            snippet = "\n" + _("File `{name}`:").format(name=fname) + f"\n```{ext}\n{content}\n```\n"
-            self.prompt_edit.insertPlainText(snippet)
-            self.prompt_edit.setFocus()
-        except Exception as e:
-            QMessageBox.warning(self, _("Could Not Read File"), str(e))
+        self._add_attachments(paths)
+
+    def _add_attachments(self, paths: List[str]):
+        errors = []
+        for path in paths:
+            try:
+                att = load_attachment(path)
+            except AttachmentError as e:
+                errors.append(str(e))
+                continue
+            except OSError as e:
+                errors.append(f"{os.path.basename(path)}: {e}")
+                continue
+            self._pending_attachments.append(att)
+        self._refresh_attach_bar()
+        if errors:
+            QMessageBox.warning(self, _("Could Not Read File"), "\n\n".join(errors))
+        self.prompt_edit.setFocus()
+
+    def _remove_attachment(self, index: int):
+        if 0 <= index < len(self._pending_attachments):
+            self._pending_attachments.pop(index)
+        self._refresh_attach_bar()
+
+    def _refresh_attach_bar(self):
+        while self.attach_bar_layout.count():
+            item = self.attach_bar_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for idx, att in enumerate(self._pending_attachments):
+            chip = AttachmentChip(att, removable=True)
+            chip.remove_requested.connect(lambda i=idx: self._remove_attachment(i))
+            self.attach_bar_layout.addWidget(chip)
+        if self._pending_attachments:
+            tokens = sum(estimate_tokens(a.get("text", "")) for a in self._pending_attachments)
+            hint = QLabel(_("about {count} tokens").format(count=tokens) if tokens > 1 else "")
+            hint.setStyleSheet("color: gray;")
+            self.attach_bar_layout.addWidget(hint)
+        self.attach_bar_layout.addStretch()
+        self.attach_bar.setVisible(bool(self._pending_attachments))
+
+    def _model_lacks_vision(self, provider: str, model: str) -> bool:
+        if provider != "ollama":
+            return False
+        info = next((m for m in self.ollama_models if m["name"] == model), None)
+        caps = (info or {}).get("capabilities") or []
+        return bool(caps) and "vision" not in caps
 
     def _send_message(self):
         if self._stream_worker and self._stream_worker.isRunning():
             return
         text = self.prompt_edit.toPlainText().strip()
-        if not text:
+        attachments = list(self._pending_attachments)
+        if not text and not attachments:
             return
 
         provider = self.provider_combo.currentData()
@@ -578,16 +781,34 @@ class MainWindow(QMainWindow):
                     )
                 return
 
+        if any(a.get("kind") == "image" for a in attachments) and self._model_lacks_vision(
+            provider, model_data
+        ):
+            ans = QMessageBox.question(
+                self,
+                _("Model Without Image Support"),
+                _(
+                    "{model} does not say it understands images, so it will probably ignore them "
+                    "or fail.\nUse a vision model such as moondream or llava. Send anyway?"
+                ).format(model=model_data),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+
         # Auto-title first message
         if not self.active_conv.messages:
-            first_line = text.splitlines()[0][:42]
-            self.active_conv.title = first_line + ("..." if len(text) > 42 else "")
+            title_src = text or attachments[0].get("name", "")
+            first_line = title_src.splitlines()[0][:42]
+            self.active_conv.title = first_line + ("..." if len(title_src) > 42 else "")
             self.sidebar.refresh()
 
-        user_msg = ChatMessage(role="user", content=text)
+        user_msg = ChatMessage(role="user", content=text, attachments=attachments)
         self.active_conv.messages.append(user_msg)
         self.chat_view.add_message(user_msg)
         self.prompt_edit.clear()
+        self._pending_attachments = []
+        self._refresh_attach_bar()
 
         self._start_generation(provider, model_data)
 
@@ -601,6 +822,15 @@ class MainWindow(QMainWindow):
             model_data = self.model_combo.currentData() or self.active_conv.model
             self._start_generation(provider, model_data)
 
+    def _ollama_num_ctx(self, model: str, prompt_tokens: int) -> int:
+        """A context window big enough for the prompt, or 0 to keep Ollama's default."""
+        needed = prompt_tokens + min(self.active_conv.max_tokens, 2048)
+        if needed <= 4096:
+            return 0
+        info = next((m for m in self.ollama_models if m["name"] == model), {})
+        limit = int(info.get("context_length") or 32768)
+        return min(limit, ((needed + 1023) // 1024) * 1024)
+
     def _start_generation(self, provider: str, model_data: str):
         display_model = (
             model_data.removeprefix("server:")
@@ -608,25 +838,33 @@ class MainWindow(QMainWindow):
             else os.path.basename(model_data) if provider == "llamafile" else model_data
         )
 
-        api_messages = []
-        if self.active_conv.system_prompt.strip():
-            api_messages.append({"role": "system", "content": self.active_conv.system_prompt.strip()})
-        for m in self.active_conv.messages:
-            api_messages.append({"role": m.role, "content": m.content})
+        api_messages = build_api_messages(
+            provider, self.active_conv.system_prompt, self.active_conv.messages
+        )
+        prompt_tokens = sum(
+            estimate_tokens(m["content"] if isinstance(m["content"], str) else
+                            " ".join(p.get("text", "") for p in m["content"]))
+            for m in api_messages
+        )
+        num_ctx = self._ollama_num_ctx(model_data, prompt_tokens) if provider == "ollama" else 0
 
         assistant_msg = ChatMessage(role="assistant", content="", model=display_model)
         self.active_conv.messages.append(assistant_msg)
         self._active_card = self.chat_view.add_message(assistant_msg, is_last_assistant=True)
         self._stream_buffer = ""
+        self._thinking_buffer = ""
         self._pending_render = False
 
-        base_url = (
-            self.ollama_url_edit.text().strip() or "http://localhost:11434"
-            if provider == "ollama"
-            else f"http://127.0.0.1:{self.llama_port_spin.value()}"
-        )
+        base_url = self._ollama_url() if provider == "ollama" else self._llamafile_url()
 
-        self._set_generating(True)
+        self._gen_provider = provider
+        self._gen_phase = "waiting"
+        self._gen_start = time.monotonic()
+        self._gen_first_t = 0.0
+        self._gen_chunks = 0
+        self._gen_prompt_tokens = prompt_tokens
+        self._gen_cold_start = provider == "ollama" and not self._ollama_status.get("loaded")
+
         self._stream_worker = ChatStreamWorker(
             provider=provider,
             base_url=base_url,
@@ -634,67 +872,156 @@ class MainWindow(QMainWindow):
             messages=api_messages,
             temperature=self.active_conv.temperature,
             max_tokens=self.active_conv.max_tokens,
+            num_ctx=num_ctx,
         )
         self._stream_worker.token_received.connect(self._on_token)
+        self._stream_worker.thinking_received.connect(self._on_thinking)
         self._stream_worker.finished_stats.connect(self._on_stream_finished)
         self._stream_worker.error.connect(self._on_stream_error)
         self._stream_worker.start()
+        self._set_generating(True)
+        self._active_card.start_activity(self._activity_text())
         self._render_timer.start()
+        self._activity_timer.start()
+
+    def _activity_text(self) -> str:
+        secs = int(time.monotonic() - self._gen_start)
+        if self._gen_phase == "thinking":
+            return _("Thinking... {secs} s").format(secs=secs)
+        if self._gen_cold_start:
+            return _("Loading the model into memory... {secs} s").format(secs=secs)
+        return _("Reading the prompt (about {tokens} tokens)... {secs} s").format(
+            tokens=self._gen_prompt_tokens, secs=secs
+        )
+
+    def _update_activity(self):
+        if not self._active_card:
+            return
+        if self._gen_phase in ("waiting", "thinking"):
+            self._active_card.set_activity_text(self._activity_text())
+        if self._gen_first_t and self._gen_chunks > 1:
+            elapsed = max(time.monotonic() - self._gen_first_t, 0.001)
+            self._active_card.set_live_stats(
+                _("{speed} tok/s ({count} tokens)").format(
+                    speed=f"{self._gen_chunks / elapsed:.1f}", count=self._gen_chunks
+                )
+            )
+        self._update_indicator()
+
+    def _count_chunk(self):
+        self._gen_chunks += 1
+        if not self._gen_first_t:
+            self._gen_first_t = time.monotonic()
+            if self._gen_cold_start:
+                self._gen_cold_start = False
+                self._request_status()
+
+    def _on_thinking(self, text: str):
+        if not self._generating:
+            return
+        self._count_chunk()
+        self._thinking_buffer += text
+        if self._gen_phase == "waiting":
+            self._gen_phase = "thinking"
+            self._update_indicator()
+        self._pending_render = True
 
     def _on_token(self, token: str):
+        if not self._generating:
+            return
+        self._count_chunk()
         self._stream_buffer += token
+        if self._gen_phase != "writing":
+            self._gen_phase = "writing"
+            if self._active_card:
+                self._active_card.stop_activity()
+            self._update_indicator()
         self._pending_render = True
 
     def _flush_stream_render(self):
         if self._pending_render and self._active_card:
             self._pending_render = False
-            self._active_card.set_content(self._stream_buffer)
+            if self._thinking_buffer:
+                self._active_card.set_thinking(
+                    self._thinking_buffer, live=self._gen_phase == "thinking"
+                )
+            if self._stream_buffer or self._gen_phase == "writing":
+                self._active_card.set_content(self._stream_buffer)
             self.chat_view.scroll_to_bottom()
 
+    def _finish_card(self, text: str):
+        if not self._active_card:
+            return
+        if self._thinking_buffer:
+            self._active_card.set_thinking(self._thinking_buffer)
+        self._active_card.stop_activity()
+        self._active_card.set_content(text)
+
     def _on_stream_finished(self, stats: dict):
+        if not self._generating:
+            return
         self._render_timer.stop()
+        self._activity_timer.stop()
         if self._active_card:
-            self._active_card.set_content(self._stream_buffer)
+            self._finish_card(self._stream_buffer)
             tok_s = stats.get("tokens_per_sec", 0.0)
             ev = stats.get("eval_count", 0)
             self._active_card.message.tokens_per_sec = tok_s
             self._active_card.message.eval_count = ev
             self._active_card.message.duration_ms = stats.get("duration_ms", 0.0)
+            self._active_card.set_live_stats("")
             self._active_card.set_stats(tok_s, ev)
             self.chat_view.scroll_to_bottom()
 
         self.active_conv.updated_at = datetime.now().isoformat(timespec="seconds")
         self._set_generating(False)
         self._save_all()
-        self.statusBar().showMessage(
-            _("Done ({count} tokens, {speed} tok/s)").format(
-                count=stats.get("eval_count", 0), speed=stats.get("tokens_per_sec", 0)
-            ),
-            4000,
+        text = _("Done ({count} tokens, {speed} tok/s)").format(
+            count=stats.get("eval_count", 0), speed=stats.get("tokens_per_sec", 0)
         )
+        if stats.get("load_ms", 0) >= 1000:
+            text += " \u2014 " + _("model loaded in {secs} s").format(
+                secs=f"{stats['load_ms'] / 1000:.1f}"
+            )
+        if not self._stream_buffer.strip() and not self._thinking_buffer.strip():
+            text = _("The model returned an empty answer.")
+        self.statusBar().showMessage(text, 6000)
 
     def _on_stream_error(self, err: str):
+        if not self._generating:
+            return
         self._render_timer.stop()
+        self._activity_timer.stop()
         if self._active_card:
             err_text = self._stream_buffer + "\n\n> **" + _("Error:") + f"** {err}"
-            self._active_card.set_content(err_text)
+            self._finish_card(err_text.strip())
+            self._active_card.set_live_stats("")
         self._set_generating(False)
+        self._save_all()
         self.statusBar().showMessage(_("Error: {error}").format(error=err), 5000)
 
     def _stop_streaming(self):
         if self._stream_worker and self._stream_worker.isRunning():
             self._stream_worker.abort()
             self._render_timer.stop()
+            self._activity_timer.stop()
             if self._active_card:
-                self._active_card.set_content(self._stream_buffer)
+                self._finish_card(self._stream_buffer)
+                self._active_card.set_live_stats("")
             self._set_generating(False)
             self._save_all()
             self.statusBar().showMessage(_("Generation stopped"), 3000)
 
     def _set_generating(self, active: bool):
+        self._generating = active
         self.send_btn.setVisible(not active)
         self.stop_btn.setVisible(active)
         self.prompt_edit.setReadOnly(active)
+        self.attach_btn.setEnabled(not active)
+        if not active:
+            self._gen_phase = ""
+            QTimer.singleShot(0, self._update_indicator)
+            QTimer.singleShot(300, self._request_status)
 
     def _load_conversation(self, conv: Conversation):
         self.active_conv = conv
@@ -775,7 +1102,11 @@ class MainWindow(QMainWindow):
         lines = [f"# {conv.title}\n"]
         for m in conv.messages:
             role_name = _("You") if m.role == "user" else f"KLLM ({m.model})"
-            lines.append(f"## {role_name}\n\n{m.content}\n")
+            body = m.content
+            if m.attachments:
+                names = ", ".join(f"`{a.get('name', '')}`" for a in m.attachments)
+                body += "\n\n" + _("Attachments: {names}").format(names=names)
+            lines.append(f"## {role_name}\n\n{body}\n")
         try:
             with open(path, "w", encoding="utf-8") as f:
                 f.write("\n---\n".join(lines))

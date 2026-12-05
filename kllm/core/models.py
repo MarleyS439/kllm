@@ -86,6 +86,8 @@ class ChatMessage:
     tokens_per_sec: float = 0.0
     eval_count: int = 0
     duration_ms: float = 0.0
+    thinking: str = ""  # reasoning shown apart from the answer; never sent back to the model
+    attachments: List[Dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -100,6 +102,8 @@ class ChatMessage:
             tokens_per_sec=float(data.get("tokens_per_sec", 0.0) or 0.0),
             eval_count=int(data.get("eval_count", 0) or 0),
             duration_ms=float(data.get("duration_ms", 0.0) or 0.0),
+            thinking=data.get("thinking", "") or "",
+            attachments=[a for a in data.get("attachments", []) or [] if isinstance(a, dict)],
         )
 
 
