@@ -25,7 +25,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MarleyS439/kllm"
+Homepage = "https://marleys439.github.io/kllm/"
 Issues = "https://github.com/MarleyS439/kllm/issues"
 
 [project.gui-scripts]

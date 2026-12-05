@@ -14,7 +14,7 @@
     <p xml:lang="pt-BR">As respostas aparecem enquanto são escritas, com Markdown e blocos de código destacados que podem ser copiados com um clique. O KLLM também encontra e inicia llamafiles locais, oferece perfis de prompt de sistema prontos e exporta conversas para Markdown.</p>
   </description>
   <launchable type="desktop-id">io.github.marleys439.kllm.desktop</launchable>
-  <url type="homepage">https://github.com/MarleyS439/kllm</url>
+  <url type="homepage">https://marleys439.github.io/kllm/</url>
   <url type="bugtracker">https://github.com/MarleyS439/kllm/issues</url>
   <url type="vcs-browser">https://github.com/MarleyS439/kllm</url>
   <screenshots>

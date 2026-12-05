@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto" data-lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KLLM — Chat with local AI models on KDE Plasma</title>
+  <meta name="description" content="KLLM is a native KDE Plasma chat client for AI models that run on your own computer, through Ollama or a llamafile. Streaming answers, highlighted code ready to copy, and chats saved only on your computer." />
+  <link rel="canonical" href="https://marleys439.github.io/kllm/" />
+  <meta name="theme-color" content="#1d99f3" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1e20" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KLLM" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="pt_BR" />
+  <meta property="og:url" content="https://marleys439.github.io/kllm/" />
+  <meta property="og:title" content="KLLM — Chat with local AI models on KDE Plasma" />
+  <meta property="og:description" content="A native KDE Plasma chat client for Ollama and llamafile. Answers stream in, code comes highlighted and ready to copy, and your chats stay on your computer." />
+  <meta property="og:image" content="https://marleys439.github.io/kllm/screenshots/chat.png" />
+  <meta property="og:image:width" content="1152" />
+  <meta property="og:image:height" content="720" />
+  <meta property="og:image:alt" content="KLLM window with a chat with a local model and a highlighted Python code block" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KLLM — Chat with local AI models on KDE Plasma" />
+  <meta name="twitter:description" content="A native KDE Plasma chat client for Ollama and llamafile. Answers stream in, code comes highlighted and ready to copy, and your chats stay on your computer." />
+  <meta name="twitter:image" content="https://marleys439.github.io/kllm/screenshots/chat.png" />
+
+  <link rel="icon" type="image/svg+xml" href="assets/kllm.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Plasma Top Panel -->
+  <header class="plasma-panel" role="banner">
+    <div class="container panel-inner">
+      <a href="#top" class="brand" aria-label="KLLM home">
+        <img src="assets/kllm.svg" alt="KLLM" width="28" height="28" class="brand-icon" />
+        <span class="brand-name">KLLM</span>
+        <span class="badge-plasma" data-i18n="panelBadge">Linux · KDE Plasma</span>
+      </a>
+
+      <nav class="panel-nav" aria-label="Primary navigation">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#usage" data-i18n="navUsage">Usage</a>
+        <a href="#privacy" data-i18n="navPrivacy">Privacy</a>
+        <a href="#compatibility" data-i18n="navCompat">Requirements</a>
+        <a href="#install" data-i18n="navInstall">Install</a>
+        <a href="https://marleys439.github.io/" data-i18n="navApps">More apps</a>
+      </nav>
+
+      <div class="panel-actions">
+        <button id="langToggle" type="button" class="breeze-toolbtn" title="Switch language / Trocar idioma" aria-label="Switch language">
+          <span class="toolbtn-label" id="langLabel">PT</span>
+        </button>
+        <button id="themeToggle" type="button" class="breeze-toolbtn" title="Toggle Breeze Light/Dark" aria-label="Toggle Breeze Light/Dark">
+          <svg id="themeIconSun" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <svg id="themeIconMoon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+          <span class="toolbtn-label" id="themeLabel">Dark</span>
+        </button>
+        <a href="https://github.com/MarleyS439/kllm" target="_blank" rel="noopener noreferrer" class="breeze-btn breeze-btn-ghost">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-kicker">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 9.5h8M8 12.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span data-i18n="heroKicker">Local AI chat · Ollama &amp; llamafile</span>
+          </div>
+          <h1 data-i18n="heroTitle">Chat with AI models that run on your own computer, right from KDE Plasma</h1>
+          <p class="hero-lead" data-i18n="heroLead">
+            KLLM is a native Plasma chat client for local models served by Ollama or by a llamafile. Answers stream in as they are written, code comes highlighted and ready to copy, and your chats are saved only on your computer. No account, no cloud and no telemetry.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#install" class="breeze-btn breeze-btn-primary">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="ctaInstall">Install</span>
+            </a>
+            <a href="https://github.com/MarleyS439/kllm" target="_blank" rel="noopener noreferrer" class="breeze-btn breeze-btn-secondary">
+              <span data-i18n="ctaSource">Source code</span>
+            </a>
+          </div>
+
+          <ul class="tech-chips" aria-label="Highlights">
+            <li class="chip"><span class="dot dot-blue"></span> Python · PyQt6 · Breeze</li>
+            <li class="chip"><span class="dot dot-green"></span> Ollama · llamafile</li>
+            <li class="chip"><span class="dot dot-purple"></span> <span data-i18n="chipLocal">Chats stay on your computer</span></li>
+            <li class="chip"><span class="dot dot-orange"></span> <span data-i18n="chipLang">English &amp; Português</span></li>
+          </ul>
+        </div>
+
+        <!-- Breeze Window Frame -->
+        <div class="breeze-window" role="region" aria-label="KLLM preview">
+          <div class="breeze-titlebar">
+            <div class="titlebar-left">
+              <img src="assets/kllm.svg" alt="" width="18" height="18" />
+              <span class="titlebar-text">KLLM</span>
+            </div>
+            <div class="titlebar-tabs" role="tablist" aria-label="App screens">
+              <button type="button" role="tab" aria-selected="true" class="win-tab active" data-screen="chat" data-i18n="tabChat">Chat</button>
+              <button type="button" role="tab" aria-selected="false" class="win-tab" data-screen="parameters" data-i18n="tabParams">Parameters</button>
+            </div>
+            <div class="titlebar-buttons" aria-hidden="true">
+              <span class="win-ctl win-min"></span>
+              <span class="win-ctl win-max"></span>
+              <span class="win-ctl win-close"></span>
+            </div>
+          </div>
+
+          <div class="breeze-viewport">
+            <button type="button" class="viewport-zoom" title="Enlarge screenshot" aria-label="Enlarge screenshot">
+              <img id="previewImage" data-shot="chat" src="screenshots/chat.png" width="1152" height="720" alt="KLLM window with a chat with a local model and a highlighted Python code block" />
+              <span class="zoom-pill" data-i18n="zoomHint">Click to enlarge</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="featEyebrow">What it does</span>
+          <h2 data-i18n="featTitle">A desktop chat made for local models</h2>
+          <p data-i18n="featSub">
+            Two engines, streaming answers, Markdown with highlighted code and a sidebar with all your chats, in a window that looks at home on Plasma.
+          </p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="breeze-card accent-blue">
+            <div class="card-header">
+              <span class="card-icon icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 7h.01M8 17h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+              </span>
+              <h3 data-i18n="f1Title">Ollama Models</h3>
+            </div>
+            <p data-i18n="f1Desc">
+              Lists the installed models with their size and parameter count, and streams answers from the Ollama API, by default on this computer. The address can be changed.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-purple">
+            <div class="card-header">
+              <span class="card-icon icon-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12l4 2.5-4 2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              </span>
+              <h3 data-i18n="f2Title">Llamafiles, Found and Started</h3>
+            </div>
+            <p data-i18n="f2Desc">
+              Finds llamafiles in your home, Downloads and models folders, or any file you add. Start runs the server on the port you choose and waits until the model is loaded.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-orange">
+            <div class="card-header">
+              <span class="card-icon icon-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              </span>
+              <h3 data-i18n="f3Title">Streaming Answers</h3>
+            </div>
+            <p data-i18n="f3Desc">
+              Answers appear as they are written. Stop interrupts them, Regenerate asks again for the last answer, and each answer shows its speed in tokens per second.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-green">
+            <div class="card-header">
+              <span class="card-icon icon-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <h3 data-i18n="f4Title">Highlighted Code, One-Click Copy</h3>
+            </div>
+            <p data-i18n="f4Desc">
+              Markdown with headings, lists, quotes and code blocks highlighted by Pygments in Breeze Light or Dark colors. The Code button copies the code of an answer; another copies the whole message.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-teal">
+            <div class="card-header">
+              <span class="card-icon icon-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              </span>
+              <h3 data-i18n="f5Title">Profiles and Parameters</h3>
+            </div>
+            <p data-i18n="f5Desc">
+              Temperature, maximum tokens and system prompt for each chat, with ready-made profiles (General Assistant, Code Engineer, Reviewer / Debug, Linux / KDE Expert) or your own text.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-indigo">
+            <div class="card-header">
+              <span class="card-icon icon-indigo" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4v16M12.5 9h5M12.5 13h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              <h3 data-i18n="f6Title">Chats Sidebar and Export</h3>
+            </div>
+            <p data-i18n="f6Desc">
+              Filter chats by title, rename, delete and export any chat to Markdown. New chats are named after their first message, and Attach Code / File adds a text file to your message.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Usage Section -->
+    <section id="usage" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="useEyebrow">How it works</span>
+          <h2 data-i18n="useTitle">Pick an engine, pick a model, start typing</h2>
+          <p data-i18n="useSub">KLLM does not include a model. It talks to a model server on your computer: Ollama or a llamafile.</p>
+        </div>
+
+        <div class="pillars-grid">
+          <div class="pillar-card">
+            <h3 data-i18n="u1Title">1. Get a Model</h3>
+            <p data-i18n-html="u1Desc">Install <a href="https://ollama.com" target="_blank" rel="noopener noreferrer">Ollama</a> and download a model, such as <code>ollama pull qwen2.5:3b-instruct</code>, or save a <a href="https://github.com/Mozilla-Ocho/llamafile" target="_blank" rel="noopener noreferrer">llamafile</a> in your home or Downloads folder.</p>
+          </div>
+          <div class="pillar-card">
+            <h3 data-i18n="u2Title">2. Choose the Engine</h3>
+            <p data-i18n-html="u2Desc">Open KLLM from the application menu or run <code>kllm</code>. Choose Ollama or Llamafile and pick a model. For a llamafile, click Start and wait until the status bar says the server is ready.</p>
+          </div>
+          <div class="pillar-card">
+            <h3 data-i18n="u3Title">3. Chat</h3>
+            <p data-i18n-html="u3Desc">Type and press <code>Enter</code> (<code>Shift+Enter</code> adds a new line). The gear button, or <code>Ctrl+P</code>, opens the Ollama address, llamafile port, temperature, maximum tokens and system prompt.</p>
+          </div>
+        </div>
+
+        <div class="compat-table-wrap" style="margin-top: 22px;">
+          <table class="compat-table">
+            <thead>
+              <tr>
+                <th data-i18n="kColKey">Shortcut</th>
+                <th data-i18n="kColAction">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>Enter</code> / <code>Shift+Enter</code></td><td data-i18n="kSend">Send / new line</td></tr>
+              <tr><td><code>Ctrl+N</code></td><td data-i18n="kNew">New chat</td></tr>
+              <tr><td><code>Ctrl+Shift+E</code></td><td data-i18n="kExport">Export the chat to Markdown</td></tr>
+              <tr><td><code>Ctrl+B</code></td><td data-i18n="kSidebar">Show or hide the chats sidebar</td></tr>
+              <tr><td><code>Ctrl+P</code></td><td data-i18n="kParams">Model parameters and connections</td></tr>
+              <tr><td><code>F5</code></td><td data-i18n="kRefresh">Refresh the Ollama models and llamafiles</td></tr>
+              <tr><td><code>Ctrl+Q</code></td><td data-i18n="kQuit">Quit</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy Section -->
+    <section id="privacy" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="privEyebrow">Privacy</span>
+          <h2 data-i18n="privTitle">Your questions and your chats stay on your computer</h2>
+        </div>
+
+        <div class="pillars-grid">
+          <div class="pillar-card">
+            <h3 data-i18n="p1Title">No Cloud, No Account</h3>
+            <p data-i18n-html="p1Desc">KLLM has no telemetry, no account and no cloud service. It only talks to the Ollama address set in the parameters (by default on this computer) and to the llamafile server on <code>127.0.0.1</code>.</p>
+          </div>
+          <div class="pillar-card">
+            <h3 data-i18n="p2Title">Saved Only Here</h3>
+            <p data-i18n-html="p2Desc">Chats are saved in <code>~/.local/share/kllm/conversations.json</code> and settings in <code>~/.config/kllm/settings.json</code> (or under <code>$XDG_DATA_HOME</code> and <code>$XDG_CONFIG_HOME</code>). Only your user can read them.</p>
+          </div>
+          <div class="pillar-card">
+            <h3 data-i18n="p3Title">Yours to Keep or Delete</h3>
+            <p data-i18n-html="p3Desc">Uninstalling keeps your chats and settings. To delete them: <code>rm -r ~/.local/share/kllm ~/.config/kllm</code>. Any chat can also be exported to a Markdown file.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compatibility Section -->
+    <section id="compatibility" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="compatEyebrow">Requirements</span>
+          <h2 data-i18n="compatTitle">Plain Python, nothing to compile</h2>
+          <p data-i18n="compatSub">If something is missing, the installer prints the exact command for your distribution and stops.</p>
+        </div>
+
+        <div class="compat-table-wrap">
+          <table class="compat-table">
+            <thead>
+              <tr>
+                <th data-i18n="cColComponent">Requirement</th>
+                <th data-i18n="cColDetails">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong data-i18n="cRowDeskLabel">Desktop</strong></td>
+                <td data-i18n="cRowDeskVal">Made for KDE Plasma 6 and the Breeze style, on Linux.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowPyLabel">Python</strong></td>
+                <td data-i18n="cRowPyVal">Python 3.10 or newer, PyQt6, requests and Pygments.</td>
+              </tr>
+              <tr>
+                <td><strong>Arch</strong></td>
+                <td><code>sudo pacman -S --needed python-pyqt6 python-requests python-pygments</code></td>
+              </tr>
+              <tr>
+                <td><strong>Debian / Ubuntu</strong></td>
+                <td><code>sudo apt install python3-pyqt6 python3-requests python3-pygments</code></td>
+              </tr>
+              <tr>
+                <td><strong>Fedora</strong></td>
+                <td><code>sudo dnf install python3-pyqt6 python3-requests python3-pygments</code></td>
+              </tr>
+              <tr>
+                <td><strong>openSUSE</strong></td>
+                <td><code>sudo zypper install python3-PyQt6 python3-requests python3-Pygments</code></td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowOtherLabel">Other distributions</strong></td>
+                <td data-i18n-html="cRowOtherVal">Install the same packages with your package manager, or use <code>--venv</code> to put them in a private virtual environment (PyQt6 from PyPI may not use the Breeze style).</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowEngineLabel">Model server</strong></td>
+                <td data-i18n-html="cRowEngineVal"><a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Ollama</a> (default address <code>http://localhost:11434</code>) or a <a href="https://github.com/Mozilla-Ocho/llamafile" target="_blank" rel="noopener noreferrer">llamafile</a>. Speed and memory use depend on the model you choose.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowLangLabel">Language</strong></td>
+                <td data-i18n="cRowLangVal">The interface follows the system language: English or Brazilian Portuguese.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowLicLabel">License</strong></td>
+                <td data-i18n-html="cRowLicVal">Proprietary, free to download, install and use, also in companies and on any number of computers. Redistributing, selling or modifying it needs written permission. See the <a href="https://github.com/MarleyS439/kllm/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install Section -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="instEyebrow">Install</span>
+          <h2 data-i18n="instTitle">One command, for your user only</h2>
+          <p data-i18n="instSub">
+            The installer never runs sudo. It shows what it is going to do and asks first, then creates the kllm command, the menu entry and the icon under ~/.local. Run it again to update.
+          </p>
+        </div>
+
+        <div class="install-box">
+          <div class="install-tabs" role="tablist" aria-label="Install methods">
+            <button type="button" role="tab" aria-selected="true" class="inst-tab active" data-install="script" data-i18n="tabScript">Install script</button>
+            <button type="button" role="tab" aria-selected="false" class="inst-tab" data-install="options" data-i18n="tabOptions">Options</button>
+            <button type="button" role="tab" aria-selected="false" class="inst-tab" data-install="source" data-i18n="tabSource">From source</button>
+            <button type="button" role="tab" aria-selected="false" class="inst-tab" data-install="model" data-i18n="tabModel">Ollama &amp; a model</button>
+          </div>
+
+          <div class="install-pane active" id="pane-script">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="scriptTitle">Install with curl</h3>
+                <p data-i18n="scriptNote">Copies KLLM to ~/.local/lib/kllm and adds the kllm command to ~/.local/bin.</p>
+              </div>
+              <a href="https://github.com/MarleyS439/kllm/blob/main/install.sh" target="_blank" rel="noopener noreferrer" class="breeze-btn breeze-btn-secondary" data-i18n="btnReadScript">Read the script</a>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-script">curl -fsSL https://raw.githubusercontent.com/MarleyS439/kllm/main/install.sh | bash</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-script" data-i18n="btnCopy">Copy</button>
+            </div>
+          </div>
+
+          <div class="install-pane" id="pane-options">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="optTitle">Installer options</h3>
+                <p data-i18n="optNote">Options go after | bash -s -- (or after ./install.sh in a checkout).</p>
+              </div>
+            </div>
+            <div class="compat-table-wrap" style="margin-bottom: 16px;">
+              <table class="compat-table">
+                <tbody>
+                  <tr><td><code>--dry-run</code></td><td data-i18n="oDry">Shows what would be done and changes nothing</td></tr>
+                  <tr><td><code>--yes</code></td><td data-i18n="oYes">Does not ask for confirmation</td></tr>
+                  <tr><td><code>--uninstall</code></td><td data-i18n="oUninstall">Removes KLLM; your chats and settings are kept</td></tr>
+                  <tr><td><code>--venv</code></td><td data-i18n="oVenv">Puts missing Python packages in a private virtual environment instead of asking for system packages</td></tr>
+                  <tr><td><code>--prefix DIR</code></td><td data-i18n-html="oPrefix">Installs under <code>DIR</code> instead of <code>~/.local</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-options">curl -fsSL https://raw.githubusercontent.com/MarleyS439/kllm/main/install.sh | bash -s -- --dry-run</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-options" data-i18n="btnCopy">Copy</button>
+            </div>
+          </div>
+
+          <div class="install-pane" id="pane-source">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="sourceTitle">From the repository</h3>
+                <p data-i18n="sourceNote">Same installer, from a clone you can read first. To only try it, run python3 main.py from the checkout.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-source">git clone https://github.com/MarleyS439/kllm.git
+cd kllm
+./install.sh</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-source" data-i18n="btnCopy">Copy</button>
+            </div>
+          </div>
+
+          <div class="install-pane" id="pane-model">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="modelTitle">Get Ollama and a model</h3>
+                <p data-i18n-html="modelNote">On Arch, as below. On other distributions, follow <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com/download</a>, then download a model. Prefer a <a href="https://github.com/Mozilla-Ocho/llamafile" target="_blank" rel="noopener noreferrer">llamafile</a>? Save it in your home or Downloads folder and KLLM will find it.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-model">sudo pacman -S ollama &amp;&amp; sudo systemctl enable --now ollama
+ollama pull qwen2.5:3b-instruct</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-model" data-i18n="btnCopy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="plasma-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/kllm.svg" alt="KLLM" width="24" height="24" />
+        <span><strong>KLLM</strong> · &copy; 2026 MarleyS439 · <span data-i18n="footLicense">Proprietary, free to download and use</span></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/MarleyS439/kllm" target="_blank" rel="noopener noreferrer" data-i18n="footRepo">Repository</a>
+        <a href="https://github.com/MarleyS439/kllm/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/MarleyS439/kllm/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footLicenseLink">License</a>
+        <a href="https://marleys439.github.io/" data-i18n="footApps">All apps</a>
+      </div>
+      <p class="footer-note" data-i18n="footNote">KLLM is an independent project, not made by KDE. KDE® and Plasma® are trademarks of KDE e.V.</p>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+    <button type="button" id="lightboxClose" class="lightbox-close" aria-label="Close">&times;</button>
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

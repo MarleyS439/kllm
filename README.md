@@ -10,9 +10,10 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Proprietary%2C%20free%20to%20use-lightgrey.svg" alt="License: proprietary, free to use" /></a>
   </p>
   <p>
-    <a href="https://marleys439.github.io/"><strong>Website</strong></a> ·
+    <a href="https://marleys439.github.io/kllm/"><strong>Website</strong></a> ·
     <a href="#install"><strong>Install</strong></a> ·
-    <a href="README.pt-BR.md">Português (Brasil)</a>
+    <a href="README.pt-BR.md">Português (Brasil)</a> ·
+    <a href="https://marleys439.github.io/">More apps</a>
   </p>
 </div>
 
