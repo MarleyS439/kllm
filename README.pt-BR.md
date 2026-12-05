@@ -61,14 +61,16 @@ Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositór
 ## Recursos
 
 1. **Dois motores**
-   * *Ollama:* lista os modelos instalados com tamanho e número de parâmetros, e recebe as respostas em streaming pela API do Ollama (padrão `http://localhost:11434`, configurável).
-   * *Llamafile:* encontra arquivos `*.llamafile` na sua pasta pessoal, na pasta de Downloads (também quando ela tem nome traduzido, como `Downloads` ou `Baixados`), em `~/Applications`, `~/.llamafile`, `~/llamafile` e `~/models` (até um nível de subpasta), ou qualquer arquivo adicionado em **Adicionar Llamafile**. **Iniciar** sobe o servidor na porta escolhida e o KLLM espera o modelo terminar de carregar. Um llamafile que já esteja rodando nessa porta também é detectado. Em sistemas onde o Wine assume executáveis no formato do Windows, o KLLM inicia o llamafile pelo carregador APE ou pelo `/bin/sh`.
+   * *Ollama:* lista os modelos instalados com tamanho, número de parâmetros e se raciocinam ou enxergam imagens, e recebe as respostas em streaming pela API do Ollama (padrão `http://localhost:11434`, configurável).
+   * *Llamafile:* encontra arquivos `*.llamafile` na sua pasta pessoal, na pasta de Downloads (também quando ela tem nome traduzido, como `Downloads` ou `Baixados`), em `~/Applications`, `~/.llamafile`, `~/llamafile` e `~/models` (até um nível de subpasta), ou qualquer arquivo adicionado em **Adicionar Llamafile**. **Iniciar** sobe o servidor na porta escolhida e o KLLM espera o modelo terminar de carregar. Um llamafile que já esteja rodando nessa porta também é detectado. Em sistemas onde o Wine assume executáveis no formato do Windows, o KLLM inicia o llamafile pelo carregador APE ou pelo `/bin/sh`. Escolha outro llamafile e **Trocar** (ou **Modelos → Trocar Llamafile**) para o atual e inicia o novo; llamafiles mais novos (0.10 em diante) também funcionam.
+   * Um indicador ao lado da lista de modelos mostra sempre se o modelo está offline, carregando, carregado na memória ou respondendo.
 2. **Chat**
-   * As respostas aparecem enquanto são escritas; **Parar** interrompe e **Regenerar** pede de novo a última resposta.
+   * As respostas aparecem enquanto são escritas; **Parar** interrompe e **Regenerar** pede de novo a última resposta. Enquanto você espera, a resposta mostra o que o modelo está fazendo: carregando na memória, lendo o prompt, pensando ou escrevendo.
+   * Modelos de raciocínio (como qwen3 ou Qwen3.5): o raciocínio aparece ao vivo numa seção que pode ser recolhida, e o botão **Raciocínio** liga ou desliga isso para cada modelo.
    * Markdown com títulos, listas, citações e blocos de código destacados pelo Pygments, com cores que combinam com o Breeze Claro ou o Breeze Escuro.
    * **Código** copia o bloco de código de uma resposta (ou deixa escolher, quando há vários); outro botão copia a mensagem inteira.
    * Velocidade de cada resposta em tokens por segundo.
-   * **Anexar Código / Arquivo** insere o conteúdo de um arquivo de texto na mensagem, como bloco de código.
+   * **Anexar Arquivos** (ou solte arquivos na caixa de mensagem) envia texto e código, PDF (precisa do `pdftotext`), documentos Word, OpenDocument e PowerPoint como texto, e imagens para modelos de visão.
 3. **Ajustes por conversa:** temperatura, máximo de tokens e prompt de sistema, com perfis prontos (Assistente Geral, Engenheiro de Código, Revisor / Debug, Especialista Linux / KDE) ou um texto seu.
 4. **Barra de conversas:** filtre pelo título, renomeie, exclua e exporte qualquer conversa para Markdown. Conversas novas recebem o nome da primeira mensagem.
 
@@ -86,7 +88,7 @@ Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositór
 
 ## Uso
 
-Abra o **KLLM** pelo menu de aplicativos (ou execute `kllm`). Escolha **Ollama** ou **Llamafile** como motor, selecione um modelo e digite sua mensagem. Com um llamafile, clique antes em **Iniciar** e espere a barra de status avisar que o servidor está pronto.
+Abra o **KLLM** pelo menu de aplicativos (ou execute `kllm`). Escolha **Ollama** ou **Llamafile** como motor, selecione um modelo e digite sua mensagem. Com um llamafile, clique antes em **Iniciar** e espere a luz de status ao lado do modelo ficar verde.
 
 O botão de engrenagem (`Ctrl+P`) abre os parâmetros do modelo: endereço do Ollama, porta do llamafile, temperatura, máximo de tokens e prompt de sistema.
 

@@ -61,14 +61,16 @@ Options (after `| bash -s --`, or with `./install.sh` from a checkout):
 ## Features
 
 1. **Two engines**
-   * *Ollama:* lists the installed models with their size and parameter count, and streams answers from the Ollama API (default `http://localhost:11434`, configurable).
-   * *Llamafile:* finds `*.llamafile` files in your home folder, your Downloads folder (also when it has a localized name), `~/Applications`, `~/.llamafile`, `~/llamafile` and `~/models` (one folder deep), or any file you add with **Add Llamafile**. **Start** runs the server on the port you choose and KLLM waits until the model is loaded. A llamafile that is already running on that port is detected as well. On systems where Wine claims Windows-style executables, KLLM starts the llamafile through the APE loader or `/bin/sh` instead.
+   * *Ollama:* lists the installed models with their size, parameter count and whether they reason or see images, and streams answers from the Ollama API (default `http://localhost:11434`, configurable).
+   * *Llamafile:* finds `*.llamafile` files in your home folder, your Downloads folder (also when it has a localized name), `~/Applications`, `~/.llamafile`, `~/llamafile` and `~/models` (one folder deep), or any file you add with **Add Llamafile**. **Start** runs the server on the port you choose and KLLM waits until the model is loaded. A llamafile that is already running on that port is detected as well. On systems where Wine claims Windows-style executables, KLLM starts the llamafile through the APE loader or `/bin/sh` instead. Pick another llamafile and **Switch** (or **Models → Switch Llamafile**) stops the running one and starts the new one; newer llamafiles (0.10 and later) are supported too.
+   * A status indicator next to the model list always shows whether the model is offline, loading, loaded in memory or answering.
 2. **Chat**
-   * Answers stream in as they are written; **Stop** interrupts them and **Regenerate** asks again for the last answer.
+   * Answers stream in as they are written; **Stop** interrupts them and **Regenerate** asks again for the last answer. While you wait, the answer shows what the model is doing: loading into memory, reading the prompt, thinking or writing.
+   * Reasoning models (such as qwen3 or Qwen3.5): their reasoning appears live in a section you can collapse, and the **Reasoning** button turns it on or off for each model.
    * Markdown with headings, lists, quotes and code blocks highlighted by Pygments, in colors that match Breeze Light or Breeze Dark.
    * **Code** copies the code block of an answer (or lets you pick one when there are several); another button copies the whole message.
    * Speed of each answer in tokens per second.
-   * **Attach Code / File** inserts the contents of a text file into your message as a code block.
+   * **Attach Files** (or drop files on the message box) sends text and code, PDF (needs `pdftotext`), Word, OpenDocument and PowerPoint documents as text, and images to vision models.
 3. **Per-chat settings:** temperature, maximum tokens and system prompt, with ready-made profiles (General Assistant, Code Engineer, Reviewer / Debug, Linux / KDE Expert) or your own text.
 4. **Chats sidebar:** filter by title, rename, delete and export any chat to Markdown. New chats are named after their first message.
 
@@ -86,7 +88,7 @@ Options (after `| bash -s --`, or with `./install.sh` from a checkout):
 
 ## Usage
 
-Open **KLLM** from the application menu (or run `kllm`). Choose **Ollama** or **Llamafile** as the engine, pick a model and type your message. For a llamafile, click **Start** first and wait until the status bar says the server is ready.
+Open **KLLM** from the application menu (or run `kllm`). Choose **Ollama** or **Llamafile** as the engine, pick a model and type your message. For a llamafile, click **Start** first and wait until the status light next to the model turns green.
 
 The gear button (`Ctrl+P`) opens the model parameters: Ollama address, llamafile port, temperature, maximum tokens and system prompt.
 
