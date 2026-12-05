@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 msgid ""
 msgstr ""
-"Project-Id-Version: KLLM 1.0.0\n"
+"Project-Id-Version: KLLM 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/MarleyS439/kllm/issues\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"

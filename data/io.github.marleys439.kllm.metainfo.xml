@@ -40,6 +40,12 @@
     <internet>offline-only</internet>
   </recommends>
   <releases>
+    <release version="1.1.0" date="2026-12-05">
+      <description>
+        <p>Model status light and live progress, a separate view for the model's reasoning, real file attachments, switching between llamafiles, language detection for untagged code blocks, typing the next message while an answer streams, free scrolling during an answer with a button to jump back to the end, and a move to PySide6.</p>
+        <p xml:lang="pt-BR">Luz de status do modelo e progresso ao vivo, área separada para o raciocínio do modelo, anexos de arquivos de verdade, troca entre llamafiles, detecção de linguagem em blocos de código sem tag, digitação da próxima mensagem enquanto a resposta chega, rolagem livre durante a resposta com um botão para voltar ao fim e mudança para PySide6.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-05">
       <description>
         <p>First public release: streaming chat with Ollama and Llamafile, Markdown with highlighted code, system prompt profiles, Markdown export, English and Brazilian Portuguese interface, and a one-line installer.</p>

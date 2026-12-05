@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kllm"
-version = "1.0.0"
+version = "1.1.0"
 description = "Native KDE Plasma chat client for local AI models (Ollama and Llamafile)"
 readme = "README.md"
 license = "LicenseRef-KLLM-Proprietary"

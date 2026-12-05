@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-KLLM-Proprietary
 msgid ""
 msgstr ""
-"Project-Id-Version: KLLM 1.0.0\n"
+"Project-Id-Version: KLLM 1.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/MarleyS439/kllm/issues\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
@@ -208,11 +208,11 @@ msgstr ""
 msgid "text"
 msgstr ""
 
-#: kllm/ui/chat_view.py:506 kllm/ui/chat_view.py:507
+#: kllm/ui/chat_view.py:510 kllm/ui/chat_view.py:511
 msgid "Scroll to the end"
 msgstr ""
 
-#: kllm/ui/chat_view.py:518
+#: kllm/ui/chat_view.py:522
 msgid ""
 "Choose an Ollama model or a Llamafile above and send your message.\n"
 "Tip: Enter sends, Shift+Enter adds a new line, and you can attach code files."
