@@ -130,6 +130,7 @@ class MainWindow(QMainWindow):
         self._status_worker: StatusWorker | None = None
         self._ollama_status: Dict[str, Any] = {}
         self._status_pending = False
+        self._send_when_ready = False
 
         self.llama_manager = LlamafileProcessManager(self)
         self.llama_manager.status_changed.connect(self._on_llama_status_changed)
@@ -199,6 +200,11 @@ class MainWindow(QMainWindow):
         add_llama_act.triggered.connect(self._pick_llamafile)
         models_menu.addAction(add_llama_act)
 
+        self.switch_llama_menu = models_menu.addMenu(
+            breeze_icon("exchange-positions", "system-run"), _("&Switch Llamafile")
+        )
+        self.switch_llama_menu.aboutToShow.connect(self._fill_switch_menu)
+
         help_menu = menubar.addMenu(_("&Help"))
         about_act = QAction(breeze_icon("help-about"), _("&About KLLM"), self)
         about_act.triggered.connect(self._show_about)
@@ -260,6 +266,17 @@ class MainWindow(QMainWindow):
         self.llama_add_btn.clicked.connect(self._pick_llamafile)
         self.llama_add_btn.setVisible(False)
         top_bar.addWidget(self.llama_add_btn)
+
+        self.think_btn = create_tool_button(
+            "games-hint",
+            "",
+            "help-hint",
+            text=_("Reasoning"),
+            checkable=True,
+        )
+        self.think_btn.toggled.connect(self._on_think_toggled)
+        self.think_btn.setVisible(False)
+        top_bar.addWidget(self.think_btn)
 
         top_bar.addWidget(QLabel(_("Profile:")))
         self.preset_combo = QComboBox()
@@ -440,13 +457,21 @@ class MainWindow(QMainWindow):
                 self.model_combo.addItem(_("No Ollama models found"), "")
             for i, m in enumerate(self.ollama_models):
                 name = m["name"]
-                meta = f" ({m['param_size']}, {m['size_gb']} GB)" if m.get("param_size") else ""
+                parts = [p for p in (m.get("param_size"), f"{m['size_gb']} GB" if m.get("size_gb") else "") if p]
+                caps = m.get("capabilities") or []
+                if "thinking" in caps:
+                    parts.append(_("reasoning"))
+                if "vision" in caps:
+                    parts.append(_("vision"))
+                meta = f" ({', '.join(parts)})" if parts else ""
                 self.model_combo.addItem(ico, f"{name}{meta}", name)
                 if name == target_model:
                     selected_idx = i
         else:
             ico = breeze_icon("system-run")
-            if self.llamafile_server_info.get("online"):
+            running_path = self.llama_manager.current_path if self.llama_manager.is_running() else ""
+            if self.llamafile_server_info.get("online") and not running_path:
+                # A server KLLM did not start (from a terminal, for example)
                 srv_models = self.llamafile_server_info.get("models") or ["llamafile"]
                 for m_name in srv_models:
                     self.model_combo.addItem(
@@ -454,7 +479,11 @@ class MainWindow(QMainWindow):
                     )
             for i, lf in enumerate(self.llamafiles):
                 label = f"{lf['name']} ({lf['size_mb']} MB)"
-                self.model_combo.addItem(ico, label, lf["path"])
+                if lf["path"] == running_path:
+                    label += " \u2014 " + _("running")
+                    self.model_combo.addItem(breeze_icon("media-playback-start", "dialog-ok-apply"), label, lf["path"])
+                else:
+                    self.model_combo.addItem(ico, label, lf["path"])
                 if lf["path"] == target_model or lf["name"] == target_model:
                     selected_idx = self.model_combo.count() - 1
             if self.model_combo.count() == 0:
@@ -463,6 +492,8 @@ class MainWindow(QMainWindow):
         self.model_combo.setCurrentIndex(selected_idx)
         self.model_combo.blockSignals(False)
         self._sync_conv_model()
+        self._update_llama_button()
+        self._update_think_button()
         self._update_indicator()
         self._request_status()
 
@@ -475,6 +506,8 @@ class MainWindow(QMainWindow):
 
     def _on_model_changed(self):
         self._sync_conv_model()
+        self._update_llama_button()
+        self._update_think_button()
         self._ollama_status = {}
         self._update_indicator()
         self._request_status()
@@ -486,37 +519,149 @@ class MainWindow(QMainWindow):
             self.active_conv.model = data
             self.settings["last_model"] = data
 
+    # ------------------------------------------------------------ llamafile
+    def _selected_llamafile_path(self) -> str:
+        data = self.model_combo.currentData() or ""
+        if self.provider_combo.currentData() != "llamafile" or data.startswith("server:"):
+            return ""
+        return data
+
+    def _needs_switch(self) -> bool:
+        """A llamafile runs, and the user picked a different one."""
+        selected = self._selected_llamafile_path()
+        current = self.llama_manager.current_path
+        return bool(self.llama_manager.is_running() and selected and current and selected != current)
+
+    def _update_llama_button(self):
+        btn = self.llama_start_btn
+        if self._needs_switch():
+            btn.setText(_("Switch"))
+            btn.setIcon(breeze_icon("exchange-positions", "view-refresh"))
+            btn.setToolTip(
+                _("Stop {current} and start {new}").format(
+                    current=os.path.basename(self.llama_manager.current_path),
+                    new=os.path.basename(self._selected_llamafile_path()),
+                )
+            )
+        elif self.llama_manager.is_running():
+            btn.setText(_("Stop"))
+            btn.setIcon(breeze_icon("process-stop"))
+            btn.setToolTip(_("Stop the Llamafile server"))
+        else:
+            btn.setText(_("Start"))
+            btn.setIcon(breeze_icon("system-run"))
+            btn.setToolTip(_("Start the selected Llamafile server"))
+
     def _toggle_llamafile_server(self):
+        if self._needs_switch():
+            self._start_llamafile(self._selected_llamafile_path())
+            return
         if self.llama_manager.is_running():
+            self._send_when_ready = False
             self.llama_manager.stop_llamafile()
             return
-        data = self.model_combo.currentData() or ""
-        if not data or data.startswith("server:"):
+        data = self._selected_llamafile_path()
+        if not data:
             if self.llamafiles:
                 data = self.llamafiles[0]["path"]
             else:
                 self._pick_llamafile()
                 return
+        self._start_llamafile(data)
+
+    def _start_llamafile(self, path: str):
+        """Start `path`, stopping the llamafile that runs now, if any."""
         self._llama_logs.clear()
-        port = self.llama_port_spin.value()
-        self.llama_manager.start_llamafile(data, port=port)
+        self.llamafile_server_info = {"online": False, "loading": True, "models": []}
+        self.llama_manager.start_llamafile(path, port=self.llama_port_spin.value())
+
+    def _fill_switch_menu(self):
+        menu = self.switch_llama_menu
+        menu.clear()
+        if not self.llamafiles:
+            act = menu.addAction(_("No .llamafile found (use the Add button)"))
+            act.setEnabled(False)
+            return
+        running = self.llama_manager.current_path if self.llama_manager.is_running() else ""
+        for lf in self.llamafiles:
+            act = menu.addAction(breeze_icon("system-run"), f"{lf['name']} ({lf['size_mb']} MB)")
+            act.setCheckable(True)
+            act.setChecked(lf["path"] == running)
+            act.triggered.connect(lambda _checked=False, p=lf["path"]: self._switch_to_llamafile(p))
+
+    def _switch_to_llamafile(self, path: str):
+        if self.provider_combo.currentData() != "llamafile":
+            self.provider_combo.setCurrentIndex(self.provider_combo.findData("llamafile"))
+        self.active_conv.model = path
+        idx = self.model_combo.findData(path)
+        if idx >= 0:
+            self.model_combo.setCurrentIndex(idx)
+        if self.llama_manager.is_running() and self.llama_manager.current_path == path:
+            return
+        self._start_llamafile(path)
 
     def _on_llama_status_changed(self, running: bool, message: str):
         self.statusBar().showMessage(message, 5000)
         if running:
-            self.llama_start_btn.setText(_("Stop"))
-            self.llama_start_btn.setIcon(breeze_icon("process-stop"))
             self.llamafile_server_info = {"online": False, "loading": True, "models": []}
             self._status_timer.setInterval(1000)
-            self._update_indicator()
+            # The signal comes just before the process starts; refresh once it has.
+            QTimer.singleShot(0, self._populate_model_combo)
         else:
-            self.llama_start_btn.setText(_("Start"))
-            self.llama_start_btn.setIcon(breeze_icon("system-run"))
             self.llamafile_server_info = {"online": False, "loading": False, "models": []}
             self._status_timer.setInterval(4000)
             self._populate_model_combo()
 
+    # ------------------------------------------------------------ thinking
+    def _thinking_mode(self) -> str:
+        """"toggle", "always" or "none" for the selected model."""
+        provider = self.provider_combo.currentData()
+        model = self.model_combo.currentData() or ""
+        if provider == "ollama":
+            info = next((m for m in self.ollama_models if m["name"] == model), {})
+            return "toggle" if "thinking" in (info.get("capabilities") or []) else "none"
+        if not self.llamafile_server_info.get("online") or self._needs_switch():
+            return "none"
+        return self.llamafile_server_info.get("thinking", "none")
+
+    def _think_key(self) -> str:
+        provider = self.provider_combo.currentData() or ""
+        model = self.model_combo.currentData() or ""
+        if provider == "llamafile":
+            model = os.path.basename(model.removeprefix("server:"))
+        return f"{provider}:{model}"
+
+    def _think_enabled(self) -> bool:
+        return bool(self.settings.get("thinking", {}).get(self._think_key(), True))
+
+    def _update_think_button(self):
+        mode = self._thinking_mode()
+        btn = self.think_btn
+        btn.setVisible(mode in ("toggle", "always"))
+        btn.blockSignals(True)
+        if mode == "always":
+            btn.setChecked(True)
+            btn.setEnabled(False)
+            btn.setToolTip(_("This model always reasons before answering; it cannot be turned off."))
+        else:
+            btn.setEnabled(not self._generating)
+            btn.setChecked(self._think_enabled())
+            btn.setToolTip(
+                _("Let the model reason before answering: slower, usually better for hard questions. "
+                  "Turn it off for quick answers.")
+            )
+        btn.blockSignals(False)
+
+    def _on_think_toggled(self, checked: bool):
+        prefs = self.settings.setdefault("thinking", {})
+        prefs[self._think_key()] = checked
+        StorageManager.save_settings(self.settings)
+        self.statusBar().showMessage(
+            _("Reasoning turned on") if checked else _("Reasoning turned off"), 2500
+        )
+
     def _on_llama_crashed(self, exit_code: int):
+        self._send_when_ready = False
         tail = "\n".join(self._llama_logs[-10:])
         text = _("The Llamafile server stopped unexpectedly (exit code {code}).").format(
             code=exit_code
@@ -566,7 +711,10 @@ class MainWindow(QMainWindow):
             self._ollama_status = info
         else:
             was_online = self.llamafile_server_info.get("online")
+            old_mode = self.llamafile_server_info.get("thinking")
             self.llamafile_server_info = info
+            if info.get("thinking") != old_mode:
+                self._update_think_button()
             if info.get("online") and not was_online:
                 self._status_timer.setInterval(4000)
                 self._populate_model_combo()
@@ -574,6 +722,9 @@ class MainWindow(QMainWindow):
                     _("Llamafile server ready on port {port}.").format(port=self.llama_port_spin.value()),
                     4000,
                 )
+                if self._send_when_ready:
+                    self._send_when_ready = False
+                    QTimer.singleShot(0, self._send_message)
         self._update_indicator()
 
     def _update_indicator(self):
@@ -759,6 +910,34 @@ class MainWindow(QMainWindow):
             )
             return
 
+        if provider == "llamafile" and self._needs_switch():
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Question)
+            box.setWindowTitle(_("Another Llamafile Is Running"))
+            box.setText(
+                _("{current} is running, but {new} is selected.").format(
+                    current=os.path.basename(self.llama_manager.current_path),
+                    new=os.path.basename(model_data),
+                )
+            )
+            switch_btn = box.addButton(_("Switch and Wait"), QMessageBox.ButtonRole.AcceptRole)
+            keep_btn = box.addButton(_("Use the Running One"), QMessageBox.ButtonRole.ActionRole)
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.exec()
+            if box.clickedButton() is switch_btn:
+                self._send_when_ready = True
+                self._start_llamafile(model_data)
+                self.statusBar().showMessage(
+                    _("Your message will be sent when {name} is ready.").format(
+                        name=os.path.basename(model_data)
+                    ),
+                    6000,
+                )
+                return
+            if box.clickedButton() is not keep_btn:
+                return
+            model_data = self.llama_manager.current_path
+
         if provider == "llamafile" and not model_data.startswith("server:"):
             llama_url = f"http://127.0.0.1:{self.llama_port_spin.value()}"
             if not self.llamafile_server_info.get("online"):
@@ -873,6 +1052,7 @@ class MainWindow(QMainWindow):
             temperature=self.active_conv.temperature,
             max_tokens=self.active_conv.max_tokens,
             num_ctx=num_ctx,
+            think=self._think_enabled() if self._thinking_mode() == "toggle" else None,
         )
         self._stream_worker.token_received.connect(self._on_token)
         self._stream_worker.thinking_received.connect(self._on_thinking)
@@ -935,6 +1115,7 @@ class MainWindow(QMainWindow):
             self._gen_phase = "writing"
             if self._active_card:
                 self._active_card.stop_activity()
+                self._active_card.thinking_panel.collapse()
             self._update_indicator()
         self._pending_render = True
 
@@ -1018,6 +1199,7 @@ class MainWindow(QMainWindow):
         self.stop_btn.setVisible(active)
         self.prompt_edit.setReadOnly(active)
         self.attach_btn.setEnabled(not active)
+        self.think_btn.setEnabled(not active and self._thinking_mode() == "toggle")
         if not active:
             self._gen_phase = ""
             QTimer.singleShot(0, self._update_indicator)

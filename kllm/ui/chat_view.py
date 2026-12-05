@@ -2,9 +2,11 @@
 """
 Chat timeline view with Breeze-styled message cards and Pygments code highlighting.
 """
+import math
+import time
 from typing import Any, Dict, List
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QIcon, QPalette, QTextCursor
+from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPalette, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -122,49 +124,94 @@ class AttachmentChip(QFrame):
             lay.addWidget(btn)
 
 
+class TypingBubble(QWidget):
+    """A chat bubble with three dots that rise and glow in a smooth wave."""
+
+    DOT = 7.0
+    GAP = 5.0
+    PERIOD = 1.2  # seconds for one wave
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(self.sizeHint())
+        self._t0 = time.monotonic()
+        self._timer = QTimer(self)
+        self._timer.setInterval(16)
+        self._timer.timeout.connect(self.update)
+
+    def sizeHint(self) -> QSize:
+        return QSize(int(3 * self.DOT + 2 * self.GAP + 24), 28)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._timer.start()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._timer.stop()
+
+    def paintEvent(self, _event):
+        pal = QApplication.palette()
+        accent = pal.color(QPalette.ColorRole.Highlight)
+        dark = pal.window().color().lightness() < 128
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Bubble: a soft tint of the accent color, with a small tail at the bottom left
+        bubble = QColor(accent)
+        bubble.setAlpha(46 if dark else 30)
+        border = QColor(accent)
+        border.setAlpha(90 if dark else 70)
+        rect = QRectF(1.5, 1.5, self.width() - 3, self.height() - 3)
+        p.setPen(border)
+        p.setBrush(bubble)
+        radius = rect.height() / 2
+        p.drawRoundedRect(rect, radius, radius)
+
+        # Dots: each one follows the same wave, a third of a period apart
+        elapsed = time.monotonic() - self._t0
+        total = 3 * self.DOT + 2 * self.GAP
+        x0 = (self.width() - total) / 2
+        cy = self.height() / 2
+        p.setPen(Qt.PenStyle.NoPen)
+        for i in range(3):
+            phase = (elapsed / self.PERIOD - i * 0.18) * 2 * math.pi
+            wave = max(0.0, math.sin(phase))  # 0 at rest, 1 at the top of the hop
+            lift = wave * 3.5
+            size = self.DOT * (0.85 + 0.25 * wave)
+            color = QColor(accent)
+            color.setAlphaF(0.35 + 0.65 * wave)
+            p.setBrush(color)
+            cx = x0 + i * (self.DOT + self.GAP) + self.DOT / 2
+            p.drawEllipse(QRectF(cx - size / 2, cy - lift - size / 2, size, size))
+        p.end()
+
+
 class ActivityIndicator(QWidget):
-    """Animated dots plus a line of text: what the model is doing right now."""
+    """Typing bubble plus a line of text: what the model is doing right now."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 2, 0, 2)
-        lay.setSpacing(8)
-        self.dots = QLabel()
-        self.dots.setTextFormat(Qt.TextFormat.RichText)
-        lay.addWidget(self.dots)
+        lay.setSpacing(10)
+        self.bubble = TypingBubble()
+        lay.addWidget(self.bubble)
         self.label = QLabel()
         self.label.setStyleSheet(f"color: {_muted_color()};")
         lay.addWidget(self.label)
         lay.addStretch()
-        self._step = 0
-        self._timer = QTimer(self)
-        self._timer.setInterval(320)
-        self._timer.timeout.connect(self._tick)
-        self._tick()
 
     def start(self, text: str):
         self.label.setText(text)
-        if not self._timer.isActive():
-            self._timer.start()
         self.setVisible(True)
 
     def set_text(self, text: str):
         self.label.setText(text)
 
     def stop(self):
-        self._timer.stop()
         self.setVisible(False)
-
-    def _tick(self):
-        accent = QApplication.palette().color(QPalette.ColorRole.Highlight).name()
-        dim = QApplication.palette().color(QPalette.ColorRole.Mid).name()
-        parts = []
-        for i in range(3):
-            color = accent if i == self._step % 3 else dim
-            parts.append(f'<span style="color:{color}; font-size:16px;">●</span>')
-        self.dots.setText("&nbsp;".join(parts))
-        self._step += 1
 
 
 class ThinkingPanel(QWidget):
@@ -181,6 +228,7 @@ class ThinkingPanel(QWidget):
         self.toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.toggle.setArrowType(Qt.ArrowType.RightArrow)
         self.toggle.toggled.connect(self._on_toggled)
+        self.toggle.clicked.connect(self._on_user_clicked)
         lay.addWidget(self.toggle)
         self.view = QPlainTextEdit()
         self.view.setReadOnly(True)
@@ -193,6 +241,8 @@ class ThinkingPanel(QWidget):
         lay.addWidget(self.view)
         self._text = ""
         self._live = False
+        self._auto_opened = False
+        self._user_chose = False  # once the user opens or closes it, we stop doing it for them
         self.setVisible(False)
 
     def set_text(self, text: str, live: bool = False):
@@ -201,7 +251,8 @@ class ThinkingPanel(QWidget):
         self.setVisible(bool(text.strip()))
         if live:
             self.toggle.setText(_("Thinking..."))
-            if not self.toggle.isChecked():
+            if not self._auto_opened and not self._user_chose:
+                self._auto_opened = True
                 self.toggle.setChecked(True)
         else:
             words = len(text.split())
@@ -225,7 +276,12 @@ class ThinkingPanel(QWidget):
             self._fit_height()
 
     def collapse(self):
-        self.toggle.setChecked(False)
+        """Close it when the answer starts, unless the user decided for themselves."""
+        if not self._user_chose:
+            self.toggle.setChecked(False)
+
+    def _on_user_clicked(self):
+        self._user_chose = True
 
     def _on_toggled(self, checked: bool):
         self.toggle.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)

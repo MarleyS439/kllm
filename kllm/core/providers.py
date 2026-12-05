@@ -169,6 +169,35 @@ def inspect_llamafile_format(path: str) -> Dict[str, Any]:
     }
 
 
+def thinking_mode_from_template(template: str) -> str:
+    """"toggle" when the chat template has an enable_thinking switch, "always" when it
+    only knows <think> blocks, "none" otherwise."""
+    if "enable_thinking" in template:
+        return "toggle"
+    if "<think>" in template:
+        return "always"
+    return "none"
+
+
+def llamafile_capabilities(base_url: str, timeout: float = 1.5) -> Dict[str, Any]:
+    """Thinking and vision support, read from GET /props (llamafile 0.10 and newer).
+
+    Older servers do not publish their chat template, so nothing is known there.
+    """
+    try:
+        resp = requests.get(f"{base_url.rstrip('/')}/props", timeout=timeout)
+        if resp.status_code != 200:
+            return {}
+        data = resp.json()
+    except Exception:
+        return {}
+    modalities = data.get("modalities") or {}
+    return {
+        "thinking": thinking_mode_from_template(data.get("chat_template") or ""),
+        "vision": bool(modalities.get("vision")) if isinstance(modalities, dict) else False,
+    }
+
+
 def check_llamafile_server(base_url: str, timeout: float = 1.5) -> Dict[str, Any]:
     """Check if an OpenAI-compatible Llamafile server is reachable."""
     base = base_url.rstrip("/")
@@ -180,7 +209,9 @@ def check_llamafile_server(base_url: str, timeout: float = 1.5) -> Dict[str, Any
             if not models:  # newer llama.cpp servers also list {"models": [{"name": ...}]}
                 models = [m.get("name", "") for m in data.get("models", []) or [] if m.get("name")]
             models = [os.path.basename(m) if m.startswith("/zip/") else m for m in models]
-            return {"online": True, "loading": False, "models": models or ["llamafile"]}
+            info = {"online": True, "loading": False, "models": models or ["llamafile"]}
+            info.update(llamafile_capabilities(base, timeout))
+            return info
         if resp.status_code == 503:
             return {"online": False, "loading": True, "models": []}
     except Exception:

@@ -5,7 +5,7 @@ Background QThread workers and QProcess manager for KLLM.
 import json
 import os
 import time
-from typing import Dict, List, Any
+from typing import Any, Dict, List, Optional
 import requests
 from PyQt6.QtCore import QThread, QObject, QProcess, pyqtSignal
 
@@ -99,6 +99,7 @@ class ChatStreamWorker(QThread):
         temperature: float = 0.7,
         max_tokens: int = 4096,
         num_ctx: int = 0,
+        think: Optional[bool] = None,
     ):
         super().__init__()
         self.provider = provider
@@ -108,6 +109,7 @@ class ChatStreamWorker(QThread):
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.num_ctx = num_ctx
+        self.think = think  # None: leave it to the model
         self._aborted = False
         self._splitter = ThinkSplitter()
 
@@ -161,6 +163,8 @@ class ChatStreamWorker(QThread):
             "stream": True,
             "options": options,
         }
+        if self.think is not None:
+            payload["think"] = self.think
         final: Dict[str, Any] = {}
         with requests.post(url, json=payload, stream=True, timeout=(10, 600)) as resp:
             if resp.status_code >= 400:
@@ -208,6 +212,8 @@ class ChatStreamWorker(QThread):
             "stop": stop_tokens,
             "stream_options": {"include_usage": True},
         }
+        if self.think is not None:
+            payload["chat_template_kwargs"] = {"enable_thinking": self.think}
         approx_tokens = 0
         first_token_t = 0.0
         usage: Dict[str, Any] = {}

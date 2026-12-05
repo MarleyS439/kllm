@@ -40,7 +40,7 @@ msgstr ""
 msgid "The document has no text to send."
 msgstr ""
 
-#: kllm/core/attachments.py:128 kllm/core/workers.py:294
+#: kllm/core/attachments.py:128 kllm/core/workers.py:301
 #, python-brace-format
 msgid "File not found: {path}"
 msgstr ""
@@ -49,7 +49,7 @@ msgstr ""
 msgid "The image is larger than 20 MB."
 msgstr ""
 
-#: kllm/core/markdown_render.py:47 kllm/ui/chat_view.py:298
+#: kllm/core/markdown_render.py:47 kllm/ui/chat_view.py:364
 msgid "Code"
 msgstr ""
 
@@ -94,121 +94,121 @@ msgstr ""
 msgid "Ollama is not available at {url}: {error}"
 msgstr ""
 
-#: kllm/core/workers.py:131
+#: kllm/core/workers.py:132
 #, python-brace-format
 msgid "Could not connect to {url}. Is the server running?"
 msgstr ""
 
-#: kllm/core/workers.py:135
+#: kllm/core/workers.py:136
 msgid "The server did not answer in time."
 msgstr ""
 
-#: kllm/core/workers.py:303
+#: kllm/core/workers.py:310
 msgid "The file is a Windows executable (MZ) without a valid APE header."
 msgstr ""
 
-#: kllm/core/workers.py:308
+#: kllm/core/workers.py:315
 #, python-brace-format
 msgid "Not a valid Llamafile ({reason})."
 msgstr ""
 
-#: kllm/core/workers.py:323
+#: kllm/core/workers.py:330
 #, python-brace-format
 msgid "Starting {name} with the APE loader ({loader}) on port {port}..."
 msgstr ""
 
-#: kllm/core/workers.py:332
+#: kllm/core/workers.py:339
 #, python-brace-format
 msgid "Starting {name} through /bin/sh (bypassing APE/Wine) on port {port}..."
 msgstr ""
 
-#: kllm/core/workers.py:344
+#: kllm/core/workers.py:351
 #, python-brace-format
 msgid "No permission to run the file: {error}"
 msgstr ""
 
-#: kllm/core/workers.py:348
+#: kllm/core/workers.py:355
 #, python-brace-format
 msgid "Starting {name} on port {port}..."
 msgstr ""
 
-#: kllm/core/workers.py:366
+#: kllm/core/workers.py:373
 msgid "Llamafile stopped"
-msgstr ""
-
-#: kllm/core/workers.py:385
-#, python-brace-format
-msgid "Restarting {name} without --nobrowser (newer llamafile)..."
 msgstr ""
 
 #: kllm/core/workers.py:392
 #, python-brace-format
+msgid "Restarting {name} without --nobrowser (newer llamafile)..."
+msgstr ""
+
+#: kllm/core/workers.py:399
+#, python-brace-format
 msgid "Llamafile exited (code {code})"
 msgstr ""
 
-#: kllm/core/workers.py:402
+#: kllm/core/workers.py:409
 #, python-brace-format
 msgid "Could not run the llamafile ({reason})"
 msgstr ""
 
-#: kllm/ui/chat_view.py:90
+#: kllm/ui/chat_view.py:92
 #, python-brace-format
 msgid "{name} (image, {size})"
 msgstr ""
 
-#: kllm/ui/chat_view.py:93
+#: kllm/ui/chat_view.py:95
 #, python-brace-format
 msgid "{name} ({count} characters)"
 msgstr ""
 
-#: kllm/ui/chat_view.py:97
+#: kllm/ui/chat_view.py:99
 msgid "truncated"
 msgstr ""
 
-#: kllm/ui/chat_view.py:120
+#: kllm/ui/chat_view.py:122
 msgid "Remove attachment"
 msgstr ""
 
-#: kllm/ui/chat_view.py:204 kllm/ui/main_window.py:587
+#: kllm/ui/chat_view.py:253 kllm/ui/main_window.py:738
 msgid "Thinking..."
 msgstr ""
 
-#: kllm/ui/chat_view.py:209
+#: kllm/ui/chat_view.py:259
 #, python-brace-format
 msgid "Reasoning ({count} words)"
 msgstr ""
 
-#: kllm/ui/chat_view.py:265 kllm/ui/main_window.py:1104
+#: kllm/ui/chat_view.py:331 kllm/ui/main_window.py:1286
 msgid "You"
 msgstr ""
 
-#: kllm/ui/chat_view.py:298
+#: kllm/ui/chat_view.py:364
 msgid "Copy code block"
 msgstr ""
 
-#: kllm/ui/chat_view.py:305
+#: kllm/ui/chat_view.py:371
 msgid "Copy whole message"
 msgstr ""
 
-#: kllm/ui/chat_view.py:312
+#: kllm/ui/chat_view.py:378
 msgid "Regenerate response"
 msgstr ""
 
-#: kllm/ui/chat_view.py:377 kllm/ui/main_window.py:905
+#: kllm/ui/chat_view.py:443 kllm/ui/main_window.py:1085
 #, python-brace-format
 msgid "{speed} tok/s ({count} tokens)"
 msgstr ""
 
-#: kllm/ui/chat_view.py:400
+#: kllm/ui/chat_view.py:466
 #, python-brace-format
 msgid "Block {number}: {language} ({lines} lines)"
 msgstr ""
 
-#: kllm/ui/chat_view.py:401
+#: kllm/ui/chat_view.py:467
 msgid "text"
 msgstr ""
 
-#: kllm/ui/chat_view.py:430
+#: kllm/ui/chat_view.py:496
 msgid ""
 "Choose an Ollama model or a Llamafile above and send your message.\n"
 "Tip: Enter sends, Shift+Enter adds a new line, and you can attach code files."
@@ -218,409 +218,480 @@ msgstr ""
 msgid "KLLM — Local AI Chat for KDE Plasma"
 msgstr ""
 
-#: kllm/ui/main_window.py:161
+#: kllm/ui/main_window.py:162
 msgid "&File"
 msgstr ""
 
-#: kllm/ui/main_window.py:162
+#: kllm/ui/main_window.py:163
 msgid "&New Chat"
 msgstr ""
 
-#: kllm/ui/main_window.py:167
+#: kllm/ui/main_window.py:168
 msgid "&Export Chat (Markdown)..."
 msgstr ""
 
-#: kllm/ui/main_window.py:173
+#: kllm/ui/main_window.py:174
 msgid "&Quit"
 msgstr ""
 
-#: kllm/ui/main_window.py:178
+#: kllm/ui/main_window.py:179
 msgid "&View"
 msgstr ""
 
-#: kllm/ui/main_window.py:179
+#: kllm/ui/main_window.py:180
 msgid "Show &Chats Sidebar"
 msgstr ""
 
-#: kllm/ui/main_window.py:186
+#: kllm/ui/main_window.py:187
 msgid "Model &Parameters"
 msgstr ""
 
-#: kllm/ui/main_window.py:192
+#: kllm/ui/main_window.py:193
 msgid "&Models"
 msgstr ""
 
-#: kllm/ui/main_window.py:193
+#: kllm/ui/main_window.py:194
 msgid "&Refresh Ollama and Llamafiles"
 msgstr ""
 
-#: kllm/ui/main_window.py:198
+#: kllm/ui/main_window.py:199
 msgid "Add &Llamafile..."
 msgstr ""
 
-#: kllm/ui/main_window.py:202
+#: kllm/ui/main_window.py:204
+msgid "&Switch Llamafile"
+msgstr ""
+
+#: kllm/ui/main_window.py:208
 msgid "&Help"
 msgstr ""
 
-#: kllm/ui/main_window.py:203
+#: kllm/ui/main_window.py:209
 msgid "&About KLLM"
 msgstr ""
 
-#: kllm/ui/main_window.py:230
+#: kllm/ui/main_window.py:236
 msgid "Engine:"
 msgstr ""
 
-#: kllm/ui/main_window.py:237
+#: kllm/ui/main_window.py:243
 msgid "Model:"
 msgstr ""
 
-#: kllm/ui/main_window.py:243
+#: kllm/ui/main_window.py:249
 msgid "Refresh model list (F5)"
 msgstr ""
 
-#: kllm/ui/main_window.py:251
+#: kllm/ui/main_window.py:257 kllm/ui/main_window.py:553
 msgid "Start the selected Llamafile server"
 msgstr ""
 
-#: kllm/ui/main_window.py:251 kllm/ui/main_window.py:513
+#: kllm/ui/main_window.py:257 kllm/ui/main_window.py:551
 msgid "Start"
 msgstr ""
 
-#: kllm/ui/main_window.py:258
+#: kllm/ui/main_window.py:264
 msgid "Add a .llamafile from this computer"
 msgstr ""
 
-#: kllm/ui/main_window.py:264
+#: kllm/ui/main_window.py:274
+msgid "Reasoning"
+msgstr ""
+
+#: kllm/ui/main_window.py:281
 msgid "Profile:"
 msgstr ""
 
-#: kllm/ui/main_window.py:268
+#: kllm/ui/main_window.py:285
 msgid "Custom"
 msgstr ""
 
-#: kllm/ui/main_window.py:273
+#: kllm/ui/main_window.py:290
 msgid "Model parameters and connections (Ctrl+P)"
 msgstr ""
 
-#: kllm/ui/main_window.py:288
+#: kllm/ui/main_window.py:305
 msgid "Ollama URL:"
 msgstr ""
 
-#: kllm/ui/main_window.py:293
+#: kllm/ui/main_window.py:310
 msgid "Llamafile port:"
 msgstr ""
 
-#: kllm/ui/main_window.py:300
+#: kllm/ui/main_window.py:317
 msgid "Temperature:"
 msgstr ""
 
-#: kllm/ui/main_window.py:308
+#: kllm/ui/main_window.py:325
 msgid "Max tokens:"
 msgstr ""
 
-#: kllm/ui/main_window.py:317
+#: kllm/ui/main_window.py:334
 msgid "System prompt:"
 msgstr ""
 
-#: kllm/ui/main_window.py:340
+#: kllm/ui/main_window.py:357
 msgid "Ask a question, request code or paste an error... (Enter sends, Shift+Enter adds a new line)"
 msgstr ""
 
-#: kllm/ui/main_window.py:358 kllm/ui/main_window.py:692
+#: kllm/ui/main_window.py:375 kllm/ui/main_window.py:843
 msgid "Attach Files"
 msgstr ""
 
-#: kllm/ui/main_window.py:360
+#: kllm/ui/main_window.py:377
 msgid "Text, code, PDF, office documents and images. You can also drop files on the message box."
 msgstr ""
 
-#: kllm/ui/main_window.py:368 kllm/ui/main_window.py:507
+#: kllm/ui/main_window.py:385 kllm/ui/main_window.py:547
 msgid "Stop"
 msgstr ""
 
-#: kllm/ui/main_window.py:374
+#: kllm/ui/main_window.py:391
 msgid "Send"
 msgstr ""
 
-#: kllm/ui/main_window.py:387
+#: kllm/ui/main_window.py:404
 msgid "Ready"
 msgstr ""
 
-#: kllm/ui/main_window.py:404
+#: kllm/ui/main_window.py:421
 msgid "Looking for Ollama models and llamafiles..."
 msgstr ""
 
-#: kllm/ui/main_window.py:418
+#: kllm/ui/main_window.py:435
 #, python-brace-format
 msgid "Ollama models: {ollama} | Llamafiles found: {llamafiles}"
 msgstr ""
 
-#: kllm/ui/main_window.py:422
+#: kllm/ui/main_window.py:439
 msgid "Llamafile server running"
 msgstr ""
 
-#: kllm/ui/main_window.py:440
+#: kllm/ui/main_window.py:457
 msgid "No Ollama models found"
 msgstr ""
 
-#: kllm/ui/main_window.py:453
+#: kllm/ui/main_window.py:463
+msgid "reasoning"
+msgstr ""
+
+#: kllm/ui/main_window.py:465
+msgid "vision"
+msgstr ""
+
+#: kllm/ui/main_window.py:478
 #, python-brace-format
 msgid "[Running] {model}"
 msgstr ""
 
-#: kllm/ui/main_window.py:461
+#: kllm/ui/main_window.py:483
+msgid "running"
+msgstr ""
+
+#: kllm/ui/main_window.py:538
+msgid "Switch"
+msgstr ""
+
+#: kllm/ui/main_window.py:541
+#, python-brace-format
+msgid "Stop {current} and start {new}"
+msgstr ""
+
+#: kllm/ui/main_window.py:549
+msgid "Stop the Llamafile server"
+msgstr ""
+
+#: kllm/ui/main_window.py:582 kllm/ui/main_window.py:490
 msgid "No .llamafile found (use the Add button)"
 msgstr ""
 
-#: kllm/ui/main_window.py:521
+#: kllm/ui/main_window.py:645
+msgid "This model always reasons before answering; it cannot be turned off."
+msgstr ""
+
+#: kllm/ui/main_window.py:650
+msgid "Let the model reason before answering: slower, usually better for hard questions. Turn it off for quick answers."
+msgstr ""
+
+#: kllm/ui/main_window.py:660
+msgid "Reasoning turned on"
+msgstr ""
+
+#: kllm/ui/main_window.py:660
+msgid "Reasoning turned off"
+msgstr ""
+
+#: kllm/ui/main_window.py:666
 #, python-brace-format
 msgid "The Llamafile server stopped unexpectedly (exit code {code})."
 msgstr ""
 
-#: kllm/ui/main_window.py:525
+#: kllm/ui/main_window.py:670
 msgid "Last lines of the log:"
 msgstr ""
 
-#: kllm/ui/main_window.py:526
+#: kllm/ui/main_window.py:671
 msgid "Llamafile Stopped"
 msgstr ""
 
-#: kllm/ui/main_window.py:574
+#: kllm/ui/main_window.py:722
 #, python-brace-format
 msgid "Llamafile server ready on port {port}."
 msgstr ""
 
-#: kllm/ui/main_window.py:585
+#: kllm/ui/main_window.py:736
 msgid "Loading model into memory..."
 msgstr ""
 
-#: kllm/ui/main_window.py:589
+#: kllm/ui/main_window.py:740
 msgid "Writing..."
 msgstr ""
 
-#: kllm/ui/main_window.py:591
+#: kllm/ui/main_window.py:742
 msgid "Reading the prompt..."
 msgstr ""
 
-#: kllm/ui/main_window.py:597
+#: kllm/ui/main_window.py:748
 msgid "No model"
 msgstr ""
 
-#: kllm/ui/main_window.py:599
+#: kllm/ui/main_window.py:750
 msgid "Checking..."
 msgstr ""
 
-#: kllm/ui/main_window.py:603
+#: kllm/ui/main_window.py:754
 msgid "Ollama offline"
 msgstr ""
 
-#: kllm/ui/main_window.py:604
+#: kllm/ui/main_window.py:755
 #, python-brace-format
 msgid "Ollama is not answering at {url}."
 msgstr ""
 
-#: kllm/ui/main_window.py:608
+#: kllm/ui/main_window.py:759
 #, python-brace-format
 msgid "{model} is loaded in memory ({size} GB, {gpu}% on the GPU)."
 msgstr ""
 
-#: kllm/ui/main_window.py:611
+#: kllm/ui/main_window.py:762
 msgid "Loaded in memory"
 msgstr ""
 
-#: kllm/ui/main_window.py:614
+#: kllm/ui/main_window.py:765
 msgid "Ollama loads the model when you send the first message; that can take a while."
 msgstr ""
 
-#: kllm/ui/main_window.py:616
+#: kllm/ui/main_window.py:767
 #, python-brace-format
 msgid "In memory now: {models}"
 msgstr ""
 
-#: kllm/ui/main_window.py:617
+#: kllm/ui/main_window.py:768
 msgid "Not loaded"
 msgstr ""
 
-#: kllm/ui/main_window.py:625
+#: kllm/ui/main_window.py:776
 msgid "Server ready"
 msgstr ""
 
-#: kllm/ui/main_window.py:626
+#: kllm/ui/main_window.py:777
 #, python-brace-format
 msgid "Llamafile server on port {port}: {models}"
 msgstr ""
 
-#: kllm/ui/main_window.py:633
+#: kllm/ui/main_window.py:784
 msgid "Loading model..."
 msgstr ""
 
-#: kllm/ui/main_window.py:634
+#: kllm/ui/main_window.py:785
 msgid "The Llamafile server is starting and loading the model into memory."
 msgstr ""
 
-#: kllm/ui/main_window.py:637
+#: kllm/ui/main_window.py:788
 msgid "Stopped"
 msgstr ""
 
-#: kllm/ui/main_window.py:637
+#: kllm/ui/main_window.py:788
 msgid "Click “Start” to run the selected Llamafile."
 msgstr ""
 
-#: kllm/ui/main_window.py:642
+#: kllm/ui/main_window.py:793
 msgid "Select a Llamafile"
 msgstr ""
 
-#: kllm/ui/main_window.py:644
+#: kllm/ui/main_window.py:795
 msgid "Llamafiles (*.llamafile);;All files (*)"
 msgstr ""
 
-#: kllm/ui/main_window.py:694
+#: kllm/ui/main_window.py:845
 msgid "Supported files (*.txt *.md *.py *.js *.ts *.json *.c *.cpp *.h *.java *.rs *.go *.sh *.html *.css *.xml *.yaml *.yml *.toml *.ini *.csv *.log *.pdf *.docx *.odt *.ods *.odp *.pptx *.png *.jpg *.jpeg *.webp *.gif *.bmp);;All files (*)"
 msgstr ""
 
-#: kllm/ui/main_window.py:712
+#: kllm/ui/main_window.py:863
 msgid "Could Not Read File"
 msgstr ""
 
-#: kllm/ui/main_window.py:731
+#: kllm/ui/main_window.py:882
 #, python-brace-format
 msgid "about {count} tokens"
 msgstr ""
 
-#: kllm/ui/main_window.py:757
+#: kllm/ui/main_window.py:908
 msgid "No Model Selected"
 msgstr ""
 
-#: kllm/ui/main_window.py:758
+#: kllm/ui/main_window.py:909
 msgid "Choose an Ollama model or start a Llamafile before sending."
 msgstr ""
 
-#: kllm/ui/main_window.py:770
+#: kllm/ui/main_window.py:916
+msgid "Another Llamafile Is Running"
+msgstr ""
+
+#: kllm/ui/main_window.py:918
+#, python-brace-format
+msgid "{current} is running, but {new} is selected."
+msgstr ""
+
+#: kllm/ui/main_window.py:923
+msgid "Switch and Wait"
+msgstr ""
+
+#: kllm/ui/main_window.py:924
+msgid "Use the Running One"
+msgstr ""
+
+#: kllm/ui/main_window.py:931
+#, python-brace-format
+msgid "Your message will be sent when {name} is ready."
+msgstr ""
+
+#: kllm/ui/main_window.py:949
 msgid "Loading Llamafile"
 msgstr ""
 
-#: kllm/ui/main_window.py:771
+#: kllm/ui/main_window.py:950
 msgid ""
 "The Llamafile server has started and is still loading the model.\n"
 "Wait a few seconds until the status bar says it is ready."
 msgstr ""
 
-#: kllm/ui/main_window.py:779
+#: kllm/ui/main_window.py:958
 msgid "Start Llamafile"
 msgstr ""
 
-#: kllm/ui/main_window.py:780
+#: kllm/ui/main_window.py:959
 msgid "Click “Start” in the top bar to start the selected Llamafile server."
 msgstr ""
 
-#: kllm/ui/main_window.py:789
+#: kllm/ui/main_window.py:968
 msgid "Model Without Image Support"
 msgstr ""
 
-#: kllm/ui/main_window.py:790
+#: kllm/ui/main_window.py:969
 #, python-brace-format
 msgid ""
 "{model} does not say it understands images, so it will probably ignore them or fail.\n"
 "Use a vision model such as moondream or llava. Send anyway?"
 msgstr ""
 
-#: kllm/ui/main_window.py:890
+#: kllm/ui/main_window.py:1070
 #, python-brace-format
 msgid "Thinking... {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:892
+#: kllm/ui/main_window.py:1072
 #, python-brace-format
 msgid "Loading the model into memory... {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:893
+#: kllm/ui/main_window.py:1073
 #, python-brace-format
 msgid "Reading the prompt (about {tokens} tokens)... {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:979
+#: kllm/ui/main_window.py:1160
 #, python-brace-format
 msgid "Done ({count} tokens, {speed} tok/s)"
 msgstr ""
 
-#: kllm/ui/main_window.py:983
+#: kllm/ui/main_window.py:1164
 #, python-brace-format
 msgid "model loaded in {secs} s"
 msgstr ""
 
-#: kllm/ui/main_window.py:987
+#: kllm/ui/main_window.py:1168
 msgid "The model returned an empty answer."
 msgstr ""
 
-#: kllm/ui/main_window.py:996
+#: kllm/ui/main_window.py:1177
 msgid "Error:"
 msgstr ""
 
-#: kllm/ui/main_window.py:1001
+#: kllm/ui/main_window.py:1182
 #, python-brace-format
 msgid "Error: {error}"
 msgstr ""
 
-#: kllm/ui/main_window.py:1013
+#: kllm/ui/main_window.py:1194
 msgid "Generation stopped"
 msgstr ""
 
-#: kllm/ui/main_window.py:1096
+#: kllm/ui/main_window.py:1278
 msgid "Export Chat to Markdown"
 msgstr ""
 
-#: kllm/ui/main_window.py:1098
+#: kllm/ui/main_window.py:1280
 msgid "Markdown (*.md)"
 msgstr ""
 
-#: kllm/ui/main_window.py:1108
+#: kllm/ui/main_window.py:1290
 #, python-brace-format
 msgid "Attachments: {names}"
 msgstr ""
 
-#: kllm/ui/main_window.py:1114
+#: kllm/ui/main_window.py:1296
 msgid "Could Not Export Chat"
 msgstr ""
 
-#: kllm/ui/main_window.py:1116
+#: kllm/ui/main_window.py:1298
 #, python-brace-format
 msgid "Exported to {path}"
 msgstr ""
 
-#: kllm/ui/main_window.py:1124
+#: kllm/ui/main_window.py:1306
 msgid "Streaming chat with local <b>Ollama</b> models"
 msgstr ""
 
-#: kllm/ui/main_window.py:1125
+#: kllm/ui/main_window.py:1307
 msgid "Finds, starts and chats with local <b>Llamafiles</b>"
 msgstr ""
 
-#: kllm/ui/main_window.py:1126
+#: kllm/ui/main_window.py:1308
 msgid "Markdown with syntax-highlighted code blocks and one-click copy"
 msgstr ""
 
-#: kllm/ui/main_window.py:1127
+#: kllm/ui/main_window.py:1309
 msgid "Follows the Breeze Light and Breeze Dark color schemes"
 msgstr ""
 
-#: kllm/ui/main_window.py:1132
+#: kllm/ui/main_window.py:1314
 msgid "About KLLM"
 msgstr ""
 
-#: kllm/ui/main_window.py:1134
+#: kllm/ui/main_window.py:1316
 msgid "Chat and code generation with local AI models for <b>KDE Plasma</b>."
 msgstr ""
 
-#: kllm/ui/main_window.py:1136
+#: kllm/ui/main_window.py:1318
 msgid "Chats are saved only on this computer, in:"
 msgstr ""
 
-#: kllm/ui/main_window.py:1138
+#: kllm/ui/main_window.py:1320
 msgid "Settings:"
 msgstr ""
 
-#: kllm/ui/main_window.py:1139
+#: kllm/ui/main_window.py:1321
 msgid "Copyright © 2026 MarleyS439. Proprietary software, free to use."
 msgstr ""
 

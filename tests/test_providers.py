@@ -75,10 +75,28 @@ class OllamaTest(unittest.TestCase):
 
 class LlamafileServerTest(unittest.TestCase):
     def test_online_with_models(self):
-        resp = FakeResponse(payload={"data": [{"id": "llava"}, {"id": ""}]})
-        with mock.patch.object(providers.requests, "get", return_value=resp):
+        def fake_get(url, timeout):
+            if url.endswith("/props"):  # llamafile 0.9 has no chat template in /props
+                return FakeResponse(payload={"total_slots": 1})
+            return FakeResponse(payload={"data": [{"id": "llava"}, {"id": ""}]})
+
+        with mock.patch.object(providers.requests, "get", side_effect=fake_get):
             info = providers.check_llamafile_server("http://127.0.0.1:8080")
-        self.assertEqual(info, {"online": True, "loading": False, "models": ["llava"]})
+        self.assertEqual(
+            info,
+            {"online": True, "loading": False, "models": ["llava"], "thinking": "none", "vision": False},
+        )
+
+    def test_thinking_and_vision_from_props(self):
+        props = {
+            "chat_template": "{% if enable_thinking %}<think>{% endif %}",
+            "modalities": {"vision": True, "audio": False},
+        }
+        with mock.patch.object(providers.requests, "get", return_value=FakeResponse(payload=props)):
+            caps = providers.llamafile_capabilities("http://127.0.0.1:8080")
+        self.assertEqual(caps, {"thinking": "toggle", "vision": True})
+        self.assertEqual(providers.thinking_mode_from_template("<think>{{ x }}</think>"), "always")
+        self.assertEqual(providers.thinking_mode_from_template("{{ messages }}"), "none")
 
     def test_loading(self):
         def fake_get(url, timeout):
@@ -177,6 +195,7 @@ class StreamParsingTest(unittest.TestCase):
         ]
         worker, tokens = self._worker("ollama")
         worker.num_ctx = 16384
+        worker.think = False
         with mock.patch("kllm.core.workers.requests.post", return_value=FakeResponse(lines=lines)) as post:
             stats = worker._run_ollama(0.0)
         self.assertEqual("".join(worker.thinking), "let me seemore")
@@ -184,6 +203,7 @@ class StreamParsingTest(unittest.TestCase):
         self.assertEqual(stats["prompt_tokens"], 12)
         self.assertEqual(stats["load_ms"], 2500)
         self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 16384)
+        self.assertIs(post.call_args.kwargs["json"]["think"], False)
 
     def test_openai_reasoning_content_and_timings(self):
         lines = [
@@ -194,8 +214,10 @@ class StreamParsingTest(unittest.TestCase):
             "data: [DONE]",
         ]
         worker, tokens = self._worker("llamafile")
-        with mock.patch("kllm.core.workers.requests.post", return_value=FakeResponse(lines=lines)):
+        worker.think = True
+        with mock.patch("kllm.core.workers.requests.post", return_value=FakeResponse(lines=lines)) as post:
             stats = worker._run_openai_compat(0.0)
+        self.assertEqual(post.call_args.kwargs["json"]["chat_template_kwargs"], {"enable_thinking": True})
         self.assertEqual(worker.thinking, ["hmm"])
         self.assertEqual("".join(tokens), "391")
         self.assertEqual(stats["eval_count"], 7)
