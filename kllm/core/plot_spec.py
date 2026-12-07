@@ -18,6 +18,8 @@ What a block can hold:
   ranges, curves in space `x = cos(t)`, `y = sin(t)`, `z = t/5`, ready-made shapes (`sphere: r=2`, `cube: size=2`,
   `box: w=2, d=1, h=3`, `cylinder: r=1, h=3`, `cone: r=1, h=2`, `torus: R=2, r=0.5`, `helix: r=1, turns=3, h=4`, all
   with an optional `center=(x, y, z)`) and points `points3d: (1, 2, 3), ...`;
+- solids (kllm/core/solids.py): pyramids and prisms with n sides, regular polyhedra, and any object from points:
+  `polyhedron:` (the convex solid around them), `mesh:` (points, `|`, faces), `polygon:` and `line:`;
 - bars `bars: Jan=120, Feb=80`.
 
 The model never writes code that runs: only these functions, checked by mathexpr.
@@ -28,7 +30,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
-from kllm.core import math_render
+from kllm.core import math_render, solids
 from kllm.core.mathexpr import ExprError, Function, constant
 
 PLOT_LANGUAGES = {"plot", "graph", "chart", "plot3d", "plot2d"}
@@ -43,14 +45,17 @@ Grid = List[List[Optional[Point3]]]
 
 _KEY = re.compile(r"^\s*(?P<key>title|titulo|x|y|z|t|u|v|integral|area|bars|barras|data|dados|points3d|pontos3d|points|pontos|"
                   r"derivative|derivada)\s*(?:(?:from|de|in|em)\s+|[:=]\s*)?(?P<value>.*)$", re.I)
-_SHAPE = re.compile(r"^\s*(?P<shape>sphere|esfera|cube|cubo|box|caixa|cylinder|cilindro|cone|torus|toro|helix|helice|"
-                    r"circle|circulo|ellipse|elipse)\b\s*(?:\((?P<call>[^()]*)\)|:?\s*(?P<args>.*?))\s*$", re.I)
+_SHAPE_WORDS = (r"sphere|esfera|cube|cubo|box|caixa|cylinder|cilindro|cone|torus|toro|helix|helice|circle|circulo|ellipse|elipse|"
+                + solids.WORDS)
+_SHAPE = re.compile(r"^\s*(?P<shape>" + _SHAPE_WORDS + r")\b\s*(?:\((?P<call>[^()]*)\)|:?\s*(?P<args>.*?))\s*$", re.I)
 _COMPONENT = re.compile(r"^\s*(?P<axis>[xyz])\s*(?:\(\s*[tuv](?:\s*,\s*[tuv])?\s*\))?\s*=\s*(?P<expr>.+)$", re.I)
 # Settings models add on their own and KLLM does not need: skipped instead of failing the block
 _IGNORED = re.compile(r"^\s*(?:center|centro|color|colou?rs?|cor|cores|style|estilo|label|legend|legenda|resolution|step|passo|"
                       r"grid|axis|axes|eixos?|type|tipo|kind|width|height)\s*[:=]", re.I)
 _SHAPE_NAMES = {"esfera": "sphere", "cubo": "cube", "caixa": "box", "cilindro": "cylinder", "toro": "torus",
-                "helice": "helix", "circulo": "circle", "elipse": "ellipse"}
+                "helice": "helix", "circulo": "circle", "elipse": "ellipse", **solids.NAMES}
+# Several shapes on one line, as small models write them: "sphere: r=2, cone: r=1, h=2" -> one shape per line
+_NEXT_SHAPE = re.compile(r"\s*(?:[,;]|\s(?:and|e)\s)\s*(?=(?:" + _SHAPE_WORDS + r")\s*[:(])", re.I)
 
 # Added to the system prompt (when "Formulas and Plots" is on) so the model knows what KLLM can show. Written for the
 # model, in English, whatever the interface language.
@@ -64,6 +69,12 @@ VISUALS_PROMPT = (
     "`cylinder: r=1, h=3`, `cone: r=1, h=2`, `torus: R=2, r=0.5`, `helix: r=1, turns=3, h=4` (add center=(x, y, z) to "
     "move them); curves: `x = cos(t)`, `y = sin(t)`, `z = t/5` with `t: 0..6pi` (without z it is a 2D curve); "
     "parametric surfaces: `x = cos(u)*sin(v)`, `y = sin(u)*sin(v)`, `z = cos(v)` with `u: 0..2pi` and `v: 0..pi`; "
+    "solids: `pyramid: n=4, r=1, h=2` and `prism: n=6, r=1, h=2` (base of n sides), `tetrahedron`, `octahedron`, "
+    "`icosahedron`, `dodecahedron` (r=); ANY other object can be built from points: `polyhedron: (0,0,0) (2,0,0) "
+    "(0,2,0) (0,0,2)` is the solid around the points, `mesh: (0,0,0) (1,0,0) (1,1,0) (0,1,0) (0.5,0.5,1) | 0 1 4, 1 2 4, "
+    "2 3 4, 3 0 4, 0 1 2 3` gives the faces as vertex numbers from 0, `polygon: (0,0) (2,0) (1,1.5)` is a closed outline "
+    "and `line: (0,0,0) (1,2,3)` a path; combine several items (a house is a box plus a prism) and put each on its own "
+    "line. Do not say a shape cannot be drawn: build it from these. "
     "`circle: r=2`; `bars: Jan=120, Feb=80`; `points: (1, 2), (2, 3.5)`; `points3d: (1, 2, 3)`. "
     "Functions use only x, y, t, u, v, numbers, + - * / ^, pi, e and sin cos tan asin acos atan exp log sqrt abs. "
     "Never write plotting code (matplotlib, JavaScript) for charts: the app cannot run it."
@@ -281,6 +292,12 @@ def _shape(name: str, args: Dict[str, float], group: int, spec: PlotSpec) -> Non
                  lambda a, b: (x0, y0 + (y1 - y0) * a, z0 + (z1 - z0) * b), lambda a, b: (x1, y0 + (y1 - y0) * a, z0 + (z1 - z0) * b)]
         for face in faces:
             spec.surfaces.append(Surface(name, _grid(face, (0, 1), (0, 1)), group=group, resolution=(7, 7)))
+    elif name in solids.REGULAR or name in ("pyramid", "prism", "polyhedron"):
+        kind = "icosahedron" if name == "polyhedron" else name
+        r = _get(args, "r", "radius", "raio", "size", "a", default=1.0)
+        height = _get(args, "h", "height", "altura", default=2 * r) if kind in ("pyramid", "prism") else None
+        points, faces = solids.solid(kind, r, int(_get(args, "n", "sides", "lados", default=4 if kind == "pyramid" else 6)), height)
+        _add_triangles([(cx + x, cy + y, cz + z) for x, y, z in points], faces, name, group, spec)
     elif name == "helix":
         r = _get(args, "r", "radius", "raio", "size", default=1.0)
         turns = _get(args, "turns", "voltas", "n", default=3.0)
@@ -295,6 +312,43 @@ def _shape(name: str, args: Dict[str, float], group: int, spec: PlotSpec) -> Non
         pts: List[Optional[Tuple[float, ...]]] = [(cx + a * math.cos(t), cy + b * math.sin(t)) + ((cz,) if "cz" in args else ())
                                                   for t in params]
         spec.curves.append(Curve(name, pts, params, group=group))
+
+
+def _add_triangles(points: List[Point3], faces: List[List[int]], label: str, group: int, spec: PlotSpec) -> None:
+    for a, b, c in solids.triangles(points, faces):
+        spec.surfaces.append(Surface(label, solids.triangle(a, b, c), group=group, resolution=(4, 4)))
+
+
+def _free_solid(kind: str, body: str, group: int, spec: PlotSpec) -> None:
+    """Objects written with their own coordinates: polyhedron (hull of the points), mesh, polygon and line."""
+    if kind == "mesh":
+        if "|" not in body:
+            raise solids.SolidError("write the points, then | and the faces, like (0,0,0) (1,0,0) (0,1,0) | 0 1 2")
+        point_text, face_text = body.split("|", 1)
+        points = [p if len(p) == 3 else (p[0], p[1], 0.0) for p in solids.parse_points(point_text, _number)]
+        _add_triangles(points, solids.parse_faces(face_text), kind, group, spec)  # type: ignore[arg-type]
+        return
+    points = solids.parse_points(body, _number)
+    if kind == "polyhedron":
+        if len(points[0]) != 3:
+            raise solids.SolidError("a solid needs 3D points like (0, 0, 0)")
+        _add_triangles(points, solids.hull_faces(points), kind, group, spec)  # type: ignore[arg-type]
+        return
+    if len(points) < 2:
+        raise solids.SolidError("give at least 2 points")
+    path = list(points) + ([points[0]] if kind == "polygon" else [])
+    # A straight path, sampled so pointing at it reads the coordinates along each side
+    sampled: List[Optional[Tuple[float, ...]]] = []
+    params: List[float] = []
+    for index in range(len(path) - 1):
+        a, b = path[index], path[index + 1]
+        for step in range(20):
+            s = step / 20
+            sampled.append(tuple(a[k] + (b[k] - a[k]) * s for k in range(len(a))))
+            params.append(index + s)
+    sampled.append(tuple(path[-1]))
+    params.append(float(len(path) - 1))
+    spec.curves.append(Curve(kind, sampled, params, group=group))
 
 
 # ---- parametric curves and surfaces
@@ -339,11 +393,17 @@ def parse(code: str) -> PlotSpec:
             store.append({})
         store[-1][axis] = function
 
-    for raw in code.splitlines():
+    free: List[Tuple[str, str]] = []
+    for raw in _NEXT_SHAPE.sub("\n", code).splitlines():
         line = raw.split("#", 1)[0].strip().rstrip(";")
         if not line or _IGNORED.match(_fold(line)):
             continue
         folded = _fold(line)
+        loose = solids.FREE.match(folded)
+        if loose and len(free) + len(shapes) < MAX_OBJECTS:
+            kind = loose["kind"].lower()
+            free.append((solids.FREE_NAMES.get(kind, kind), line[loose.start("body"):]))
+            continue
         shape = _SHAPE.match(folded)
         if shape and len(shapes) < MAX_OBJECTS:
             name = shape["shape"].lower()
@@ -419,6 +479,13 @@ def parse(code: str) -> PlotSpec:
         if (len(spec.surfaces), len(spec.curves)) != before:
             spec.objects.append(name)
             group += 1
+    for kind, body in free:
+        try:
+            _free_solid(kind, body, group, spec)
+        except solids.SolidError as error:
+            raise PlotError(f"{kind}: {error}") from error
+        spec.objects.append(kind)
+        group += 1
     for parts in curve_parts[:MAX_OBJECTS]:
         if not {"x", "y"} <= set(parts):
             raise PlotError("a curve needs x = ... and y = ... (and z = ... in 3D), all using t")

@@ -14,6 +14,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -737,9 +738,12 @@ class BarCanvas(_Canvas):
 class PlotCard(QFrame):
     """A plot block shown as a chart, with a title, legend, reset and save buttons; errors show the code instead."""
 
-    def __init__(self, code: str, parent=None):
+    def __init__(self, code: str, parent=None, expanded: bool = False):
         super().__init__(parent)
         self.code = code
+        # In the maximized window (PlotWindow) the chart fills all the height
+        self.expanded = expanded
+        self._window: Optional["PlotWindow"] = None
         self.setObjectName("plotCard")
         mid = _palette(QPalette.ColorRole.Mid).name()
         self.setStyleSheet(f"QFrame#plotCard {{ border: 1px solid {mid}; border-radius: 3px; }}")
@@ -757,6 +761,10 @@ class PlotCard(QFrame):
         self.save_btn = create_tool_button("document-save-as", _("Save the chart as an image"), size=22, icon_size=14)
         header.addWidget(self.reset_btn)
         header.addWidget(self.save_btn)
+        self.max_btn = create_tool_button("view-fullscreen", _("Maximize the chart to interact with it"), size=22, icon_size=14)
+        self.max_btn.setVisible(not expanded)
+        self.max_btn.clicked.connect(self._maximize)
+        header.addWidget(self.max_btn)
         layout.addLayout(header)
         self.legend = QLabel()
         self.legend.setWordWrap(True)
@@ -773,6 +781,7 @@ class PlotCard(QFrame):
             self.legend.setText(f"<span>{_('Problem:')} {error}</span>")
             self.reset_btn.hide()
             self.save_btn.hide()
+            self.max_btn.hide()
             code_view = QLabel(code)
             code_view.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             code_view.setStyleSheet("font-family: Monospace;")
@@ -781,7 +790,11 @@ class PlotCard(QFrame):
         self.spec = spec
         canvas_class = {"3d": Plot3DCanvas, "bars": BarCanvas}.get(spec.kind, Plot2DCanvas)
         self.canvas = canvas_class(spec)
-        layout.addWidget(self.canvas)
+        if expanded:
+            self.canvas.setMinimumHeight(240)
+            self.canvas.setMaximumHeight(16777215)
+            self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        layout.addWidget(self.canvas, 1 if expanded else 0)
         layout.addWidget(self.hint)
         self.title.setText(spec.title or self._default_title(spec))
         self.legend.setText(self._legend(spec))
@@ -801,7 +814,10 @@ class PlotCard(QFrame):
         """Shape names as the user reads them; other objects (parametric curves) keep their formula."""
         names = {"sphere": _("Sphere"), "cube": _("Cube"), "box": _("Box"), "cylinder": _("Cylinder"), "cone": _("Cone"),
                  "torus": _("Torus"), "helix": _("Helix"), "circle": _("Circle"), "ellipse": _("Ellipse"),
-                 "parametric surface": _("Parametric surface")}
+                 "parametric surface": _("Parametric surface"), "pyramid": _("Pyramid"), "prism": _("Prism"),
+                 "tetrahedron": _("Tetrahedron"), "octahedron": _("Octahedron"), "icosahedron": _("Icosahedron"),
+                 "dodecahedron": _("Dodecahedron"), "polyhedron": _("Polyhedron"), "mesh": _("Mesh"), "polygon": _("Polygon"),
+                 "line": _("Line")}
         return names.get(name, name)
 
     @staticmethod
@@ -838,9 +854,37 @@ class PlotCard(QFrame):
                              f'z = {pretty(function.source)} ' + _("(colored by height)"))
         return "&nbsp;&nbsp;&nbsp;".join(items)
 
+    def _maximize(self) -> None:
+        if self._window is not None and self._window.isVisible():
+            self._window.raise_()
+            self._window.activateWindow()
+            return
+        self._window = PlotWindow(self.code, self.title.text(), self.window())
+        self._window.showMaximized()
+
     def _save(self) -> None:
         path, _filter = QFileDialog.getSaveFileName(self, _("Save the chart as an image"), "chart.png", "PNG (*.png)")
         if path:
             if not path.lower().endswith(".png"):
                 path += ".png"
             self.canvas.grab().save(path, "PNG")
+
+
+class PlotWindow(QDialog):
+    """The same chart in its own maximized window, to turn, zoom and read values with room. Esc closes it."""
+
+    def __init__(self, code: str, title: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title or _("Chart"))
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
+        self.setWindowFlag(Qt.WindowType.WindowMinimizeButtonHint, True)
+        screen = (parent.screen() if parent else QApplication.primaryScreen()).availableGeometry()
+        self.resize(int(screen.width() * 0.8), int(screen.height() * 0.8))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        self.card = PlotCard(code, self, expanded=True)
+        layout.addWidget(self.card)
+        if self.card.canvas is not None:
+            # Focused from the start, so the wheel zooms without a click first
+            self.card.canvas.setFocus()

@@ -718,97 +718,141 @@ msgstr "Configurações:"
 msgid "Copyright © 2026 MarleyS439. Proprietary software, free to use."
 msgstr "Copyright © 2026 MarleyS439. Software proprietário, de uso gratuito."
 
-#: kllm/ui/plot_widgets.py:184
+#: kllm/ui/plot_widgets.py:185
 #, python-brace-format
 msgid "derivative of {name}"
 msgstr "derivada de {name}"
 
-#: kllm/ui/plot_widgets.py:756
+#: kllm/ui/plot_widgets.py:760
 msgid "Restore the initial view"
 msgstr "Voltar à vista inicial"
 
-#: kllm/ui/plot_widgets.py:757 kllm/ui/plot_widgets.py:842
+#: kllm/ui/plot_widgets.py:761 kllm/ui/plot_widgets.py:866
 msgid "Save the chart as an image"
 msgstr "Salvar o gráfico como imagem"
 
-#: kllm/ui/plot_widgets.py:772
+#: kllm/ui/plot_widgets.py:764
+msgid "Maximize the chart to interact with it"
+msgstr "Maximizar o gráfico para interagir"
+
+#: kllm/ui/plot_widgets.py:780
 msgid "This chart could not be drawn"
 msgstr "Não foi possível desenhar este gráfico"
 
-#: kllm/ui/plot_widgets.py:773
+#: kllm/ui/plot_widgets.py:781
 msgid "Problem:"
 msgstr "Problema:"
 
-#: kllm/ui/plot_widgets.py:790
+#: kllm/ui/plot_widgets.py:803
 msgid "Drag to turn the scene and point at it to read coordinates. Click it and use the wheel (or Ctrl + wheel) to zoom. Double-click restores the view."
 msgstr "Arraste para girar a cena e aponte para ler as coordenadas. Clique nela e use a roda (ou Ctrl + roda) para aproximar. Um duplo clique volta à vista inicial."
 
-#: kllm/ui/plot_widgets.py:792
+#: kllm/ui/plot_widgets.py:805
 msgid "Point at a bar to see its value."
 msgstr "Aponte para uma barra para ver o valor."
 
-#: kllm/ui/plot_widgets.py:793
+#: kllm/ui/plot_widgets.py:806
 msgid "Point at the chart to read the values. Drag to move; click it and use the wheel (or Ctrl + wheel) to zoom, with Shift for the vertical axis. Double-click restores the view."
 msgstr "Aponte para o gráfico para ler os valores. Arraste para mover; clique nele e use a roda (ou Ctrl + roda) para aproximar, com Shift para o eixo vertical. Um duplo clique volta à vista inicial."
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Sphere"
 msgstr "Esfera"
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Cube"
 msgstr "Cubo"
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Box"
 msgstr "Caixa"
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Cylinder"
 msgstr "Cilindro"
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Cone"
 msgstr "Cone"
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Torus"
 msgstr "Toro"
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Helix"
 msgstr "Hélice"
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Circle"
 msgstr "Círculo"
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Ellipse"
 msgstr "Elipse"
 
-#: kllm/ui/plot_widgets.py:804
+#: kllm/ui/plot_widgets.py:817
 msgid "Parametric surface"
 msgstr "Superfície paramétrica"
 
-#: kllm/ui/plot_widgets.py:810
+#: kllm/ui/plot_widgets.py:817
+msgid "Pyramid"
+msgstr "Pirâmide"
+
+#: kllm/ui/plot_widgets.py:817
+msgid "Prism"
+msgstr "Prisma"
+
+#: kllm/ui/plot_widgets.py:818
+msgid "Tetrahedron"
+msgstr "Tetraedro"
+
+#: kllm/ui/plot_widgets.py:818
+msgid "Octahedron"
+msgstr "Octaedro"
+
+#: kllm/ui/plot_widgets.py:818
+msgid "Icosahedron"
+msgstr "Icosaedro"
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Dodecahedron"
+msgstr "Dodecaedro"
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Polyhedron"
+msgstr "Poliedro"
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Mesh"
+msgstr "Malha"
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Polygon"
+msgstr "Polígono"
+
+#: kllm/ui/plot_widgets.py:820
+msgid "Line"
+msgstr "Linha"
+
+#: kllm/ui/plot_widgets.py:826 kllm/ui/plot_widgets.py:878
 msgid "Chart"
 msgstr "Gráfico"
 
-#: kllm/ui/plot_widgets.py:816
+#: kllm/ui/plot_widgets.py:832
 msgid "Points"
 msgstr "Pontos"
 
-#: kllm/ui/plot_widgets.py:829
+#: kllm/ui/plot_widgets.py:845
 msgid "does not exist (gap or asymptote)"
 msgstr "não existe (lacuna ou assíntota)"
 
-#: kllm/ui/plot_widgets.py:831
+#: kllm/ui/plot_widgets.py:847
 #, python-brace-format
 msgid "integral from {a} to {b}: {value}"
 msgstr "integral de {a} a {b}: {value}"
 
-#: kllm/ui/plot_widgets.py:838
+#: kllm/ui/plot_widgets.py:854
 msgid "(colored by height)"
 msgstr "(cor pela altura)"
 

@@ -59,7 +59,7 @@
     f3Title: "Respostas em Streaming e Raciocínio",
     f3Desc: "As respostas aparecem enquanto são escritas, e enquanto você espera dá para ver o que o modelo está fazendo. Modelos de raciocínio mostram o que pensam numa seção que pode ser recolhida, e você pode ligar ou desligar o raciocínio.",
     f4Title: "Código Destacado, Cópia em Um Clique",
-    f4Desc: "Markdown com títulos, listas, citações e blocos de código destacados pelo Pygments, nas cores do Breeze Claro ou Escuro, com a linguagem detectada quando o modelo não a informa. O botão Código copia o código da resposta; outro copia a mensagem inteira. Fórmulas em LaTeX aparecem como matemática, e blocos plot viram gráficos 2D e 3D interativos, que você aponta, aproxima e gira: funções, curvas, superfícies e formas como esferas, cubos, cones e toros.",
+    f4Desc: "Markdown com títulos, listas, citações e blocos de código destacados pelo Pygments, nas cores do Breeze Claro ou Escuro, com a linguagem detectada quando o modelo não a informa. O botão Código copia o código da resposta; outro copia a mensagem inteira. Fórmulas em LaTeX aparecem como matemática, e blocos plot viram gráficos 2D e 3D interativos, que você aponta, aproxima e gira: funções, curvas, superfícies, formas como esferas, cones e toros, pirâmides, prismas e poliedros, e qualquer outro objeto montado por pontos. O botão de maximizar abre o gráfico numa janela própria.",
     f5Title: "Perfis e Parâmetros",
     f5Desc: "Temperatura, máximo de tokens e prompt de sistema para cada conversa, com perfis prontos (Assistente Geral, Engenheiro de Código, Revisor / Debug, Especialista Linux / KDE) ou um texto seu.",
     f6Title: "Barra de Conversas e Exportação",

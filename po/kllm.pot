@@ -711,97 +711,141 @@ msgstr ""
 msgid "Copyright © 2026 MarleyS439. Proprietary software, free to use."
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:184
+#: kllm/ui/plot_widgets.py:185
 #, python-brace-format
 msgid "derivative of {name}"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:756
+#: kllm/ui/plot_widgets.py:760
 msgid "Restore the initial view"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:757 kllm/ui/plot_widgets.py:842
+#: kllm/ui/plot_widgets.py:761 kllm/ui/plot_widgets.py:866
 msgid "Save the chart as an image"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:772
+#: kllm/ui/plot_widgets.py:764
+msgid "Maximize the chart to interact with it"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:780
 msgid "This chart could not be drawn"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:773
+#: kllm/ui/plot_widgets.py:781
 msgid "Problem:"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:790
+#: kllm/ui/plot_widgets.py:803
 msgid "Drag to turn the scene and point at it to read coordinates. Click it and use the wheel (or Ctrl + wheel) to zoom. Double-click restores the view."
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:792
+#: kllm/ui/plot_widgets.py:805
 msgid "Point at a bar to see its value."
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:793
+#: kllm/ui/plot_widgets.py:806
 msgid "Point at the chart to read the values. Drag to move; click it and use the wheel (or Ctrl + wheel) to zoom, with Shift for the vertical axis. Double-click restores the view."
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Sphere"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Cube"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Box"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Cylinder"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:802
+#: kllm/ui/plot_widgets.py:815
 msgid "Cone"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Torus"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Helix"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Circle"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:803
+#: kllm/ui/plot_widgets.py:816
 msgid "Ellipse"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:804
+#: kllm/ui/plot_widgets.py:817
 msgid "Parametric surface"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:810
+#: kllm/ui/plot_widgets.py:817
+msgid "Pyramid"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:817
+msgid "Prism"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:818
+msgid "Tetrahedron"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:818
+msgid "Octahedron"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:818
+msgid "Icosahedron"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Dodecahedron"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Polyhedron"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Mesh"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:819
+msgid "Polygon"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:820
+msgid "Line"
+msgstr ""
+
+#: kllm/ui/plot_widgets.py:826 kllm/ui/plot_widgets.py:878
 msgid "Chart"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:816
+#: kllm/ui/plot_widgets.py:832
 msgid "Points"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:829
+#: kllm/ui/plot_widgets.py:845
 msgid "does not exist (gap or asymptote)"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:831
+#: kllm/ui/plot_widgets.py:847
 #, python-brace-format
 msgid "integral from {a} to {b}: {value}"
 msgstr ""
 
-#: kllm/ui/plot_widgets.py:838
+#: kllm/ui/plot_widgets.py:854
 msgid "(colored by height)"
 msgstr ""
 
