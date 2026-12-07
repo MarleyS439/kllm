@@ -60,6 +60,31 @@ class SceneTest(unittest.TestCase):
             self.assertIn(word, VISUALS_PROMPT)
 
 
+class SmallModelTest(unittest.TestCase):
+    """What qwen2.5:3b wrote when asked for a pyramid (07/12): the right item in a block tagged plaintext or python."""
+
+    def test_scene_in_a_block_not_tagged_plot_is_drawn(self):
+        from kllm.core.markdown_render import split_plot_blocks
+
+        for tag in ("plaintext", "python", ""):
+            with self.subTest(tag=tag):
+                parts = split_plot_blocks(f"Aqui está:\n```{tag}\nsolid: pyramid: n=4, r=1, h=2\n```\nPronto.")
+                self.assertEqual([kind for kind, _code in parts], ["text", "plot", "text"])
+        for code in ("print(1)", "x = 2\ny = 3", "sphere: r=2\nimport os", "title: oi"):
+            with self.subTest(code=code):
+                self.assertEqual([kind for kind, _ in split_plot_blocks(f"```python\n{code}\n```")], ["text"])
+
+    def test_extra_lines_are_tolerated(self):
+        self.assertEqual(parse("3D\nx = t\ny = t^2\nz = t^3\nt: -2..2").kind, "3d")
+        spec = parse("cone: r=1, h=2\ncenter=(3,0,0)\ncylinder: r=1, h=2, axis=(0,0,1)")
+        self.assertEqual(spec.objects, ["cone", "cylinder"])
+        self.assertEqual(parse("pyramid1: n=4, center=(-2,0,0)\nbox2: w=2, d=1, h=2").objects, ["pyramid", "box"])
+
+    def test_prompt_insists_on_the_plot_tag(self):
+        self.assertIn("```plot", VISUALS_PROMPT)
+        self.assertIn("pyramid: n=4, r=1, h=2\n```", VISUALS_PROMPT)
+
+
 class MaximizeTest(unittest.TestCase):
     def test_the_chart_opens_maximized_and_fills_the_window(self):
         from kllm.ui.plot_widgets import PlotCard, PlotWindow

@@ -13,7 +13,7 @@ from pygments.lexers import TextLexer, get_lexer_by_name, guess_lexer
 from pygments.util import ClassNotFound
 
 from kllm.core import math_render
-from kllm.core.plot_spec import PLOT_LANGUAGES
+from kllm.core.plot_spec import PLOT_LANGUAGES, looks_like_scene
 from kllm.i18n import _
 
 
@@ -68,7 +68,7 @@ def split_plot_blocks(markdown_text: str) -> List[Tuple[str, str]]:
     parts: List[Tuple[str, str]] = []
     last = 0
     for match in CODE_BLOCK_RE.finditer(text):
-        if (match.group("lang") or "").strip().lower() not in PLOT_LANGUAGES:
+        if (match.group("lang") or "").strip().lower() not in PLOT_LANGUAGES and not looks_like_scene(_block_code(match)):
             continue
         before = text[last:match.start()]
         if before.strip():

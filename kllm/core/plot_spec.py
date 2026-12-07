@@ -54,6 +54,19 @@ _IGNORED = re.compile(r"^\s*(?:center|centro|color|colou?rs?|cor|cores|style|est
                       r"grid|axis|axes|eixos?|type|tipo|kind|width|height)\s*[:=]", re.I)
 _SHAPE_NAMES = {"esfera": "sphere", "cubo": "cube", "caixa": "box", "cilindro": "cylinder", "toro": "torus",
                 "helice": "helix", "circulo": "circle", "elipse": "ellipse", **solids.NAMES}
+# "solid: pyramid: n=4": a category small models put before the shape, dropped
+_WRAPPER = re.compile(r"^\s*(?:solids?|shapes?|forma|objects?|objeto|figures?|figura|3d|scene|cena)\s*:\s*(?=(?:" + _SHAPE_WORDS
+                      + r"|polygon|mesh|line|polyhedron)\b)", re.I)
+# "pyramid1: ...", "box_2: ...": numbered names for several of the same shape
+_NUMBERED = re.compile(r"^(\s*(?:" + _SHAPE_WORDS + r"))_?\d+(?=\s*[:(])", re.I)
+
+
+def _clean_line(raw: str) -> str:
+    return _NUMBERED.sub(r"\1", _WRAPPER.sub("", raw.split("#", 1)[0].strip().rstrip(";")))
+
+
+# A scene line: a shape, a solid or an object by points (the lines looks_like_scene accepts in a block not tagged plot)
+_SCENE_LINE = re.compile(r"^\s*(?:" + _SHAPE_WORDS + r")\b|^\s*(?:title|titulo)\s*[:=]", re.I)
 # Several shapes on one line, as small models write them: "sphere: r=2, cone: r=1, h=2" -> one shape per line
 _NEXT_SHAPE = re.compile(r"\s*(?:[,;]|\s(?:and|e)\s)\s*(?=(?:" + _SHAPE_WORDS + r")\s*[:(])", re.I)
 
@@ -61,23 +74,28 @@ _NEXT_SHAPE = re.compile(r"\s*(?:[,;]|\s(?:and|e)\s)\s*(?=(?:" + _SHAPE_WORDS + 
 # model, in English, whatever the interface language.
 VISUALS_PROMPT = (
     "This chat app renders LaTeX and interactive charts. Write formulas in LaTeX: \\( ... \\) inline and \\[ ... \\] "
-    "on their own line. When a chart helps (functions, calculus, geometry, data), draw it with a fenced code block "
-    "tagged plot, one item per line, for example:\n"
-    "```plot\ntitle: Parabola and its tangent at x = 3\ny = x^2 - 2x\ny = 4x - 9\nx: -2..5\nintegral: 0..2\n```\n"
-    "Other lines: `derivative` adds the derivative of the first function; `z = sin(x)*cos(y)` with `x: -3..3` and "
-    "`y: -3..3` draws a 3D surface; 3D shapes: `sphere: r=2`, `cube: size=2`, `box: w=2, d=1, h=3`, "
-    "`cylinder: r=1, h=3`, `cone: r=1, h=2`, `torus: R=2, r=0.5`, `helix: r=1, turns=3, h=4` (add center=(x, y, z) to "
-    "move them); curves: `x = cos(t)`, `y = sin(t)`, `z = t/5` with `t: 0..6pi` (without z it is a 2D curve); "
-    "parametric surfaces: `x = cos(u)*sin(v)`, `y = sin(u)*sin(v)`, `z = cos(v)` with `u: 0..2pi` and `v: 0..pi`; "
-    "solids: `pyramid: n=4, r=1, h=2` and `prism: n=6, r=1, h=2` (base of n sides), `tetrahedron`, `octahedron`, "
-    "`icosahedron`, `dodecahedron` (r=); ANY other object can be built from points: `polyhedron: (0,0,0) (2,0,0) "
-    "(0,2,0) (0,0,2)` is the solid around the points, `mesh: (0,0,0) (1,0,0) (1,1,0) (0,1,0) (0.5,0.5,1) | 0 1 4, 1 2 4, "
-    "2 3 4, 3 0 4, 0 1 2 3` gives the faces as vertex numbers from 0, `polygon: (0,0) (2,0) (1,1.5)` is a closed outline "
-    "and `line: (0,0,0) (1,2,3)` a path; combine several items (a house is a box plus a prism) and put each on its own "
-    "line. Do not say a shape cannot be drawn: build it from these. "
-    "`circle: r=2`; `bars: Jan=120, Feb=80`; `points: (1, 2), (2, 3.5)`; `points3d: (1, 2, 3)`. "
-    "Functions use only x, y, t, u, v, numbers, + - * / ^, pi, e and sin cos tan asin acos atan exp log sqrt abs. "
-    "Never write plotting code (matplotlib, JavaScript) for charts: the app cannot run it."
+    "on their own line.\n"
+    "To draw anything (a function, a 3D shape, a solid, data), write a code block whose first line is exactly ```plot "
+    "(never ```python, ```plaintext or no tag), with one item per line. The app draws it; never write plotting code "
+    "(matplotlib, JavaScript): it cannot run it. Examples:\n"
+    "```plot\ntitle: Parabola and its tangent at x = 3\ny = x^2 - 2x\ny = 4x - 9\nx: -2..5\n```\n"
+    "```plot\ntitle: Square pyramid\npyramid: n=4, r=1, h=2\n```\n"
+    "Items:\n"
+    "- functions: `y = x^2 - 2x` (several allowed), `x: -2..5`, `derivative`, `integral: 0..2`; 3D surface: "
+    "`z = sin(x)*cos(y)` with `x: -3..3` and `y: -3..3`\n"
+    "- 3D shapes: `sphere: r=2`, `cube: size=2`, `box: w=2, d=1, h=3`, `cylinder: r=1, h=3`, `cone: r=1, h=2`, "
+    "`torus: R=2, r=0.5`, `helix: r=1, turns=3, h=4`\n"
+    "- solids: `pyramid: n=4, r=1, h=2`, `prism: n=6, r=1, h=2` (n = sides of the base), `tetrahedron: r=1`, "
+    "`octahedron: r=1`, `icosahedron: r=1`, `dodecahedron: r=1`\n"
+    "- any shape add `center=(x, y, z)` to move it; combine items for objects (a house: a box and a prism on top)\n"
+    "- anything else from points: `polyhedron: (0,0,0) (2,0,0) (0,2,0) (0,0,2)` (the solid around the points), "
+    "`mesh: (0,0,0) (1,0,0) (1,1,0) (0,1,0) (0.5,0.5,1) | 0 1 4, 1 2 4, 2 3 4, 3 0 4, 0 1 2 3` (faces as vertex numbers "
+    "from 0), `polygon: (0,0) (2,0) (1,1.5)`, `line: (0,0,0) (1,2,3)`\n"
+    "- curves: `x = cos(t)`, `y = sin(t)`, `z = t/5` with `t: 0..6pi`; `circle: r=2`; parametric surfaces: "
+    "`x = cos(u)*sin(v)`, `y = sin(u)*sin(v)`, `z = cos(v)` with `u: 0..2pi` and `v: 0..pi`\n"
+    "- data: `bars: Jan=120, Feb=80`, `points: (1, 2), (2, 3.5)`, `points3d: (1, 2, 3)`\n"
+    "Use a ready-made item when there is one (a pyramid is `pyramid:`, not a list of points). Never say a shape cannot "
+    "be drawn. Functions use only x, y, t, u, v, numbers, + - * / ^, pi, e and sin cos tan asin acos atan exp log sqrt abs."
 )
 
 
@@ -225,6 +243,8 @@ def _shape_args(text: str) -> Dict[str, float]:
         for name, value in zip(("cx", "cy", "cz"), values):
             args[name] = _number(value)
         text = text[:center.start()] + text[center.end():]
+    # Other settings with a tuple ("axis=(0, 0, 1)", "color=(1, 0, 0)") mean nothing here
+    text = re.sub(r"[A-Za-z]+\s*[=:]\s*\([^)]*\)", "", text)
     for key, value in re.findall(r"([A-Za-z]+)\s*[=:]\s*([^,;\s]+)", text):
         args[key if key == "R" else key.lower()] = _number(value)
     lone = re.fullmatch(r"\s*([-+\d.,pi*/ ]+?)\s*", re.sub(r"[A-Za-z]+\s*[=:]\s*[^,;\s]+", "", text).strip(" ,;"))
@@ -380,6 +400,30 @@ def _function_surface(function: Function, x: Tuple[float, float], y: Tuple[float
     return Surface(f"z = {function.text}", _grid(point, x, y), by_height=True, resolution=(40, 40))
 
 
+def looks_like_scene(code: str) -> bool:
+    """
+    A block small models tag plaintext or python but that only holds scene items ("pyramid: n=4, r=1, h=2"): shown as a
+    chart. Every line has to be a shape, solid, object by points or title, with at least one object, and it has to parse.
+    """
+    lines = [_clean_line(raw) for raw in _NEXT_SHAPE.sub("\n", code).splitlines()]
+    lines = [line for line in lines if line]
+    if not lines or len(lines) > 3 * MAX_OBJECTS:
+        return False
+    objects = 0
+    for line in lines:
+        folded = _fold(line)
+        if solids.FREE.match(folded) or (_SCENE_LINE.match(folded) and not re.match(r"\s*(?:title|titulo)\b", folded)):
+            objects += 1
+        elif not (_SCENE_LINE.match(folded) or _IGNORED.match(folded)):
+            return False
+    if not objects:
+        return False
+    try:
+        return bool(parse(code).objects)
+    except PlotError:
+        return False
+
+
 def parse(code: str) -> PlotSpec:
     spec = PlotSpec()
     ranges: Dict[str, Tuple[float, float]] = {}
@@ -395,8 +439,14 @@ def parse(code: str) -> PlotSpec:
 
     free: List[Tuple[str, str]] = []
     for raw in _NEXT_SHAPE.sub("\n", code).splitlines():
-        line = raw.split("#", 1)[0].strip().rstrip(";")
-        if not line or _IGNORED.match(_fold(line)):
+        line = _clean_line(raw)
+        # "center=(1, 0, 0)" on its own line, after the shape: it moves that shape
+        own_center = re.match(r"^\s*(?:center|centro)\s*[:=]\s*(\([^)]*\))\s*$", line, re.I)
+        if own_center and shapes and "cx" not in shapes[-1][1]:
+            shapes[-1][1].update(_shape_args(f"center={own_center.group(1)}"))
+            continue
+        # A lone "3D" or "2D" heading
+        if not line or _IGNORED.match(_fold(line)) or re.fullmatch(r"[23]\s*d", line, re.I):
             continue
         folded = _fold(line)
         loose = solids.FREE.match(folded)
