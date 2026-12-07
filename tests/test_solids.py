@@ -82,7 +82,7 @@ class SmallModelTest(unittest.TestCase):
 
     def test_prompt_insists_on_the_plot_tag(self):
         self.assertIn("```plot", VISUALS_PROMPT)
-        self.assertIn("pyramid: n=4, r=1, h=2\n```", VISUALS_PROMPT)
+        self.assertNotIn("title: Square pyramid", VISUALS_PROMPT)  # no ready answer to copy
 
 
 class MaximizeTest(unittest.TestCase):

@@ -36,6 +36,8 @@ from kllm.core.mathexpr import ExprError, Function, constant
 PLOT_LANGUAGES = {"plot", "graph", "chart", "plot3d", "plot2d"}
 MAX_FUNCTIONS = 6
 MAX_OBJECTS = 8
+# Shapes and solids in one scene: objects built from parts (a chair, a rocket) need more than a few
+MAX_SHAPES = 24
 MAX_BARS = 40
 MAX_POINTS = 500
 CURVE_SAMPLES = 600
@@ -77,9 +79,9 @@ VISUALS_PROMPT = (
     "on their own line.\n"
     "To draw anything (a function, a 3D shape, a solid, data), write a code block whose first line is exactly ```plot "
     "(never ```python, ```plaintext or no tag), with one item per line. The app draws it; never write plotting code "
-    "(matplotlib, JavaScript): it cannot run it. Examples:\n"
+    "(matplotlib, JavaScript): it cannot run it. For example:\n"
     "```plot\ntitle: Parabola and its tangent at x = 3\ny = x^2 - 2x\ny = 4x - 9\nx: -2..5\n```\n"
-    "```plot\ntitle: Square pyramid\npyramid: n=4, r=1, h=2\n```\n"
+
     "Items:\n"
     "- functions: `y = x^2 - 2x` (several allowed), `x: -2..5`, `derivative`, `integral: 0..2`; 3D surface: "
     "`z = sin(x)*cos(y)` with `x: -3..3` and `y: -3..3`\n"
@@ -87,15 +89,17 @@ VISUALS_PROMPT = (
     "`torus: R=2, r=0.5`, `helix: r=1, turns=3, h=4`\n"
     "- solids: `pyramid: n=4, r=1, h=2`, `prism: n=6, r=1, h=2` (n = sides of the base), `tetrahedron: r=1`, "
     "`octahedron: r=1`, `icosahedron: r=1`, `dodecahedron: r=1`\n"
-    "- any shape add `center=(x, y, z)` to move it; combine items for objects (a house: a box and a prism on top)\n"
+    "- add `center=(x, y, z)` to any shape to place it; center is the middle of the shape, so a shape of height h "
+    "standing on the floor has z = h/2 and one on top of it starts where the first ends; build objects by combining "
+    "items, placed so they touch\n"
     "- anything else from points: `polyhedron: (0,0,0) (2,0,0) (0,2,0) (0,0,2)` (the solid around the points), "
     "`mesh: (0,0,0) (1,0,0) (1,1,0) (0,1,0) (0.5,0.5,1) | 0 1 4, 1 2 4, 2 3 4, 3 0 4, 0 1 2 3` (faces as vertex numbers "
     "from 0), `polygon: (0,0) (2,0) (1,1.5)`, `line: (0,0,0) (1,2,3)`\n"
     "- curves: `x = cos(t)`, `y = sin(t)`, `z = t/5` with `t: 0..6pi`; `circle: r=2`; parametric surfaces: "
     "`x = cos(u)*sin(v)`, `y = sin(u)*sin(v)`, `z = cos(v)` with `u: 0..2pi` and `v: 0..pi`\n"
     "- data: `bars: Jan=120, Feb=80`, `points: (1, 2), (2, 3.5)`, `points3d: (1, 2, 3)`\n"
-    "Use a ready-made item when there is one (a pyramid is `pyramid:`, not a list of points). Never say a shape cannot "
-    "be drawn. Functions use only x, y, t, u, v, numbers, + - * / ^, pi, e and sin cos tan asin acos atan exp log sqrt abs."
+    "Choose the items and the numbers yourself for what was asked; use a ready-made item when one matches. Never say a "
+    "shape cannot be drawn. Functions use only x, y, t, u, v, numbers, + - * / ^, pi, e and sin cos tan asin acos atan exp log sqrt abs."
 )
 
 
@@ -260,13 +264,23 @@ def _get(args: Dict[str, float], *names: str, default: float) -> float:
     return default
 
 
+def _cube_side(name: str, args: Dict[str, float]) -> float:
+    """The side of a cube however the model wrote it: size=1, r=0.5 (half the side) or, for a cube, h=1."""
+    side = _get(args, "size", "side", "lado", "a", "l", default=0.0)
+    if not side and "r" in args:
+        side = 2 * abs(args["r"])
+    if not side and name == "cube":
+        side = _get(args, "h", "w", "d", default=0.0)
+    return side or 2.0
+
+
 def _extent(name: str, args: Dict[str, float]) -> float:
     """How wide a shape is along x, to line shapes up."""
     if name == "torus":
         big = _get(args, "R", "major", default=2.0)
         return 2 * (big + _get(args, "r", "minor", "size", default=big / 4))
     if name in ("cube", "box"):
-        return _get(args, "w", "width", "largura", default=_get(args, "size", "side", "lado", "a", "l", default=2.0))
+        return _get(args, "w", "width", "largura", default=_cube_side(name, args))
     if name == "ellipse":
         return 2 * _get(args, "a", "rx", "r", "size", default=1.0)
     return 2 * _get(args, "r", "radius", "raio", "size", default=1.0)
@@ -303,7 +317,7 @@ def _shape(name: str, args: Dict[str, float], group: int, spec: PlotSpec) -> Non
             spec.surfaces.append(Surface(name, _grid(lambda u, s, z=z: (cx + r * s * math.cos(u), cy + r * s * math.sin(u), z), (0, tau), (0, 1)),
                                          group=group, resolution=(36, 4)))
     elif name in ("cube", "box"):
-        size = _get(args, "size", "side", "lado", "a", "l", default=2.0)
+        size = _cube_side(name, args)
         w, d, h = (_get(args, "w", "width", "largura", default=size), _get(args, "d", "depth", "profundidade", default=size),
                    _get(args, "h", "height", "altura", default=size))
         x0, x1, y0, y1, z0, z1 = cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, cz - h / 2, cz + h / 2
@@ -407,7 +421,7 @@ def looks_like_scene(code: str) -> bool:
     """
     lines = [_clean_line(raw) for raw in _NEXT_SHAPE.sub("\n", code).splitlines()]
     lines = [line for line in lines if line]
-    if not lines or len(lines) > 3 * MAX_OBJECTS:
+    if not lines or len(lines) > 2 * MAX_SHAPES:
         return False
     objects = 0
     for line in lines:
@@ -445,17 +459,21 @@ def parse(code: str) -> PlotSpec:
         if own_center and shapes and "cx" not in shapes[-1][1]:
             shapes[-1][1].update(_shape_args(f"center={own_center.group(1)}"))
             continue
-        # A lone "3D" or "2D" heading
-        if not line or _IGNORED.match(_fold(line)) or re.fullmatch(r"[23]\s*d", line, re.I):
+        # A lone "3D" or "2D", or a heading like "solids:" over the items
+        if not line or _IGNORED.match(_fold(line)) or re.fullmatch(r"[23]\s*d|(?:solids?|shapes?|objects?|items?|formas?|objetos?|scene|cena)\s*:?", line, re.I):
             continue
         folded = _fold(line)
         loose = solids.FREE.match(folded)
-        if loose and len(free) + len(shapes) < MAX_OBJECTS:
+        if loose:
+            if len(free) + len(shapes) >= MAX_SHAPES:
+                continue
             kind = loose["kind"].lower()
             free.append((solids.FREE_NAMES.get(kind, kind), line[loose.start("body"):]))
             continue
         shape = _SHAPE.match(folded)
-        if shape and len(shapes) < MAX_OBJECTS:
+        if shape and len(free) + len(shapes) >= MAX_SHAPES:
+            continue
+        if shape:
             name = shape["shape"].lower()
             group_name = "call" if shape["call"] is not None else "args"
             args_text = line[shape.start(group_name):shape.end(group_name)]
