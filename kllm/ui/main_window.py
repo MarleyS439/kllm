@@ -42,6 +42,7 @@ from kllm.core.attachments import (
     estimate_tokens,
     load_attachment,
 )
+from kllm.core.plot_spec import VISUALS_PROMPT
 from kllm.core.storage import conversations_file, settings_file
 from kllm.i18n import _
 from kllm.core.providers import check_llamafile_server
@@ -189,6 +190,13 @@ class MainWindow(QMainWindow):
         self.toggle_params_act.setShortcut("Ctrl+P")
         self.toggle_params_act.triggered.connect(self._toggle_params_drawer)
         view_menu.addAction(self.toggle_params_act)
+
+        self.visuals_act = QAction(breeze_icon("office-chart-line", "labplot"), _("&Formulas and Plots in Answers"), self)
+        self.visuals_act.setCheckable(True)
+        self.visuals_act.setChecked(bool(self.settings.get("visuals", True)))
+        self.visuals_act.setToolTip(_("Tell the model it can write LaTeX formulas and interactive charts"))
+        self.visuals_act.toggled.connect(self._on_visuals_toggled)
+        view_menu.addAction(self.visuals_act)
 
         models_menu = menubar.addMenu(_("&Models"))
         refresh_act = QAction(breeze_icon("view-refresh"), _("&Refresh Ollama and Llamafiles"), self)
@@ -402,6 +410,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.main_splitter)
 
         self.statusBar().showMessage(_("Ready"))
+
+    def _on_visuals_toggled(self, checked: bool):
+        self.settings["visuals"] = checked
+        StorageManager.save_settings(self.settings)
 
     def _toggle_params_drawer(self, checked: bool):
         self.params_frame.setVisible(checked)
@@ -1020,9 +1032,10 @@ class MainWindow(QMainWindow):
             else os.path.basename(model_data) if provider == "llamafile" else model_data
         )
 
-        api_messages = build_api_messages(
-            provider, self.active_conv.system_prompt, self.active_conv.messages
-        )
+        system_prompt = self.active_conv.system_prompt
+        if self.settings.get("visuals", True):
+            system_prompt = f"{system_prompt.strip()}\n\n{VISUALS_PROMPT}".strip()
+        api_messages = build_api_messages(provider, system_prompt, self.active_conv.messages)
         prompt_tokens = sum(
             estimate_tokens(m["content"] if isinstance(m["content"], str) else
                             " ".join(p.get("text", "") for p in m["content"]))

@@ -12,6 +12,8 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, get_lexer_by_name, guess_lexer
 from pygments.util import ClassNotFound
 
+from kllm.core import math_render
+from kllm.core.plot_spec import PLOT_LANGUAGES
 from kllm.i18n import _
 
 
@@ -55,6 +57,28 @@ def extract_code_blocks(markdown_text: str) -> List[Tuple[str, str]]:
         lang = (match.group("lang") or "text").strip()
         blocks.append((lang, _block_code(match)))
     return blocks
+
+
+def split_plot_blocks(markdown_text: str) -> List[Tuple[str, str]]:
+    """
+    The answer cut around closed `plot` blocks: [("text", markdown), ("plot", code), ...]. A plot block that is still
+    being written (no closing fence yet) stays in the text and shows as code until it is complete.
+    """
+    text = _normalize(markdown_text)
+    parts: List[Tuple[str, str]] = []
+    last = 0
+    for match in CODE_BLOCK_RE.finditer(text):
+        if (match.group("lang") or "").strip().lower() not in PLOT_LANGUAGES:
+            continue
+        before = text[last:match.start()]
+        if before.strip():
+            parts.append(("text", before))
+        parts.append(("plot", _block_code(match)))
+        last = match.end()
+    rest = text[last:]
+    if rest.strip() or not parts:
+        parts.append(("text", rest))
+    return parts
 
 
 def guess_language(code: str) -> Optional[str]:
@@ -185,6 +209,21 @@ def render_markdown_html(markdown_text: str, dark: bool = True) -> str:
         code_blocks.append(_highlight_code(_dedent(unclosed.group("code"), unclosed.group("indent")), lang, dark))
         text = text[: unclosed.start()] + f"\n\x00CODEBLOCK{idx}\x00\n"
 
+    # Formulas: drawn as images (or readable text) and kept out of the bold/italic rules; inline code stays as written
+    formulas: List[str] = []
+
+    def _stash_math(m):
+        if m.group("code"):
+            return m.group("code")
+        display = m.group("display") is not None or m.group("display2") is not None
+        latex = next(g for g in (m.group("inline"), m.group("display"), m.group("display2"), m.group("inline2")) if g is not None)
+        formulas.append(math_render.formula_html(latex, display, dark))
+        mark = f"\x00MATH{len(formulas) - 1}\x00"
+        return f"\n{mark}\n" if display else mark
+
+    if math_render.has_math(text):
+        text = math_render.MATH_RE.sub(_stash_math, text)
+
     lines = text.splitlines()
     out: List[str] = []
     in_ul = False
@@ -207,6 +246,11 @@ def render_markdown_html(markdown_text: str, dark: bool = True) -> str:
         if stripped.startswith("\x00CODEBLOCK") and stripped.endswith("\x00"):
             _close_lists()
             out.append(stripped)
+            continue
+
+        if re.fullmatch(r"\x00MATH\d+\x00", stripped):
+            _close_lists()
+            out.append(f"<p align='center' style='margin:6px 0;'>{stripped}</p>")
             continue
 
         if not stripped:
@@ -260,4 +304,6 @@ def render_markdown_html(markdown_text: str, dark: bool = True) -> str:
     result = "\n".join(out)
     for idx, block_html in enumerate(code_blocks):
         result = result.replace(f"\x00CODEBLOCK{idx}\x00", block_html)
+    for idx, formula in enumerate(formulas):
+        result = result.replace(f"\x00MATH{idx}\x00", formula)
     return result

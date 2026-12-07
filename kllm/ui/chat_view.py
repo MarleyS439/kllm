@@ -5,8 +5,8 @@ Chat timeline view with Breeze-styled message cards and Pygments code highlighti
 import math
 import time
 from typing import Any, Dict, List
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QTextCursor
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPalette, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -24,7 +24,8 @@ from PySide6.QtWidgets import (
 
 from kllm.core.attachments import human_size
 
-from kllm.core.markdown_render import extract_code_blocks, render_markdown_html
+from kllm.core import math_render
+from kllm.core.markdown_render import extract_code_blocks, render_markdown_html, split_plot_blocks
 from kllm.core.models import ChatMessage
 from kllm.i18n import _
 from kllm.ui.theme import (
@@ -49,6 +50,16 @@ class _AutoResizeBrowser(QTextBrowser):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.document().documentLayout().documentSizeChanged.connect(self._update_height)
         self.setStyleSheet("QTextBrowser { background: transparent; border: none; }")
+
+    def loadResource(self, kind, url: QUrl):
+        # Formulas drawn by math_render are served from its cache
+        if kind == QTextDocument.ResourceType.ImageResource and url.scheme() == math_render.SCHEME:
+            data = math_render.image_data(url.path())
+            if data:
+                image = QImage.fromData(data, "PNG")
+                image.setDevicePixelRatio(2.0)
+                return image
+        return super().loadResource(kind, url)
 
     def _update_height(self):
         doc_h = int(self.document().size().height()) + 8
@@ -391,9 +402,16 @@ class MessageCard(QFrame):
         if self.message.thinking:
             self.thinking_panel.set_text(self.message.thinking)
 
-        # Body browser
+        # Body: text, with interactive charts between the paragraphs when the answer has plot blocks
+        self.body = QWidget()
+        self.body_layout = QVBoxLayout(self.body)
+        self.body_layout.setContentsMargins(0, 0, 0, 0)
+        self.body_layout.setSpacing(6)
         self.browser = _AutoResizeBrowser()
-        layout.addWidget(self.browser)
+        self.body_layout.addWidget(self.browser)
+        # (kind, source, widget) for each piece of the body, reused while an answer streams
+        self._segments: list = [("text", None, self.browser)]
+        layout.addWidget(self.body)
 
         if self.message.attachments:
             chips = QHBoxLayout()
@@ -406,12 +424,45 @@ class MessageCard(QFrame):
     def set_content(self, text: str):
         self._raw_text = text
         self.message.content = text
-        self.browser.setVisible(bool(text) or self.activity.isHidden())
+        self.body.setVisible(bool(text) or self.activity.isHidden())
         dark = is_dark_theme()
-        html_body = render_markdown_html(text, dark=dark)
-        self.browser.setHtml(html_body)
+        self._show_segments(split_plot_blocks(text), dark)
         blocks = extract_code_blocks(text)
         self.copy_code_btn.setVisible(len(blocks) > 0)
+
+    def _show_segments(self, parts, dark: bool) -> None:
+        """Update the body piece by piece: unchanged text and charts keep their widgets (no flicker while streaming)."""
+        from kllm.ui.plot_widgets import PlotCard
+
+        segments = []
+        for index, (kind, source) in enumerate(parts):
+            current = self._segments[index] if index < len(self._segments) else None
+            if current and current[0] == kind and (kind == "text" or current[1] == source):
+                if kind == "text" and current[1] != source:
+                    current[2].setHtml(render_markdown_html(source, dark=dark))
+                segments.append((kind, source, current[2]))
+                continue
+            if kind == "text":
+                widget = _AutoResizeBrowser()
+                widget.setHtml(render_markdown_html(source, dark=dark))
+            else:
+                widget = PlotCard(source)
+            if current:
+                self.body_layout.replaceWidget(current[2], widget)
+                self._discard(current[2])
+            else:
+                self.body_layout.addWidget(widget)
+            segments.append((kind, source, widget))
+        for _kind, _source, widget in self._segments[len(parts):]:
+            self.body_layout.removeWidget(widget)
+            self._discard(widget)
+        self._segments = segments
+        self.browser = next((w for k, _s, w in segments if k == "text"), self.browser)
+
+    def _discard(self, widget: QWidget) -> None:
+        widget.hide()
+        if widget is not self.browser:
+            widget.deleteLater()
 
     def set_thinking(self, text: str, live: bool = False):
         self.message.thinking = text
@@ -420,14 +471,14 @@ class MessageCard(QFrame):
     def start_activity(self, text: str):
         self.activity.start(text)
         if not self._raw_text:
-            self.browser.setVisible(False)
+            self.body.setVisible(False)
 
     def set_activity_text(self, text: str):
         self.activity.set_text(text)
 
     def stop_activity(self):
         self.activity.stop()
-        self.browser.setVisible(True)
+        self.body.setVisible(True)
         if self.message.thinking:
             self.thinking_panel.set_text(self.message.thinking)
             if self._raw_text.strip():
