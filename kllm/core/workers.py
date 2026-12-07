@@ -17,6 +17,7 @@ from kllm.core.providers import (
     check_llamafile_server,
     inspect_llamafile_format,
 )
+from kllm.core import cloud
 from kllm.core.reasoning import ThinkSplitter
 
 
@@ -100,6 +101,8 @@ class ChatStreamWorker(QThread):
         max_tokens: int = 4096,
         num_ctx: int = 0,
         think: Optional[bool] = None,
+        url: str = "",
+        headers: Optional[Dict[str, str]] = None,
     ):
         super().__init__()
         self.provider = provider
@@ -110,6 +113,9 @@ class ChatStreamWorker(QThread):
         self.max_tokens = max_tokens
         self.num_ctx = num_ctx
         self.think = think  # None: leave it to the model
+        # Online services: the full chat completions URL and the authorization header
+        self.url = url
+        self.headers = headers or {}
         self._aborted = False
         self._splitter = ThinkSplitter()
 
@@ -166,7 +172,7 @@ class ChatStreamWorker(QThread):
         if self.think is not None:
             payload["think"] = self.think
         final: Dict[str, Any] = {}
-        with requests.post(url, json=payload, stream=True, timeout=(10, 600)) as resp:
+        with requests.post(url, json=payload, headers=self.headers, stream=True, timeout=(10, 600)) as resp:
             if resp.status_code >= 400:
                 raise RuntimeError(_http_error_message(resp))
             for raw_bytes in resp.iter_lines(decode_unicode=False):
@@ -201,7 +207,7 @@ class ChatStreamWorker(QThread):
         }
 
     def _run_openai_compat(self, start_t: float) -> Dict[str, Any]:
-        url = f"{self.base_url}/v1/chat/completions"
+        url = self.url or f"{self.base_url}/v1/chat/completions"
         stop_tokens = ["<|eot_id|>", "<|end_of_text|>", "<|im_end|>", "<|endoftext|>"]
         payload = {
             "model": self.model or "LLaMA_CPP",
@@ -209,16 +215,18 @@ class ChatStreamWorker(QThread):
             "stream": True,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
-            "stop": stop_tokens,
             "stream_options": {"include_usage": True},
         }
-        if self.think is not None:
-            payload["chat_template_kwargs"] = {"enable_thinking": self.think}
+        if not self.url:
+            # Local llama.cpp templates sometimes leak their end tokens; online services stop by themselves
+            payload["stop"] = stop_tokens
+            if self.think is not None:
+                payload["chat_template_kwargs"] = {"enable_thinking": self.think}
         approx_tokens = 0
         first_token_t = 0.0
         usage: Dict[str, Any] = {}
         timings: Dict[str, Any] = {}
-        with requests.post(url, json=payload, stream=True, timeout=(10, 600)) as resp:
+        with requests.post(url, json=payload, headers=self.headers, stream=True, timeout=(10, 600)) as resp:
             if resp.status_code >= 400:
                 raise RuntimeError(_http_error_message(resp))
             for raw_bytes in resp.iter_lines(decode_unicode=False):
@@ -270,6 +278,59 @@ class ChatStreamWorker(QThread):
             "prompt_tokens": int(timings.get("prompt_n") or usage.get("prompt_tokens") or 0),
             "load_ms": 0,
         }
+
+
+class CloudModelsWorker(QThread):
+    """Reads the service's credentials (KWallet may ask for its password) and lists its models."""
+
+    loaded = Signal(str, list)  # service, models
+    failed = Signal(str, str)  # service, message
+
+    def __init__(self, service: str, settings: Dict[str, Any], values: Optional[Dict[str, str]] = None):
+        super().__init__()
+        self.service = service
+        self.settings = settings
+        self.values = values
+
+    def run(self):
+        try:
+            values = self.values or cloud.credentials(self.service, self.settings)
+            if not values:
+                self.failed.emit(self.service, _("No key found for {service}. Open Models > Online Services.").format(
+                    service=cloud.SERVICES[self.service].name))
+                return
+            self.loaded.emit(self.service, cloud.list_models(self.service, values))
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            self.failed.emit(self.service, str(e))
+
+
+class ImageWorker(QThread):
+    """Creates images with an online image model."""
+
+    done = Signal(list, str)  # [{"mime", "data"}], text from the model
+    error = Signal(str)
+
+    def __init__(self, service: str, values: Dict[str, str], model: Dict[str, Any], prompt: str,
+                 images: List[Dict[str, str]]):
+        super().__init__()
+        self.service = service
+        self.values = values
+        self.model = model
+        self.prompt = prompt
+        self.images = images
+        self._aborted = False
+
+    def abort(self):
+        self._aborted = True
+
+    def run(self):
+        try:
+            images, text = cloud.generate_image(self.service, self.values, self.model, self.prompt, self.images)
+            if not self._aborted:
+                self.done.emit(images, text)
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            if not self._aborted:
+                self.error.emit(str(e))
 
 
 class LlamafileProcessManager(QObject):

@@ -2,6 +2,7 @@
 """
 Main Window for KLLM — Native KDE Plasma Ollama & Llamafile Chat Studio.
 """
+import base64
 import html
 import os
 import time
@@ -45,15 +46,19 @@ from kllm.core.attachments import (
 from kllm.core.plot_spec import VISUALS_PROMPT
 from kllm.core.storage import conversations_file, settings_file
 from kllm.i18n import _
-from kllm.core.providers import check_llamafile_server
+from kllm.core import cloud
+from kllm.core.providers import _xdg_user_dir, check_llamafile_server
 from kllm.core.storage import StorageManager
 from kllm.core.workers import (
+    CloudModelsWorker,
+    ImageWorker,
     ChatStreamWorker,
     LlamafileProcessManager,
     ModelListWorker,
     StatusWorker,
 )
 from kllm.ui.chat_view import AttachmentChip, ChatView, MessageCard
+from kllm.ui.cloud_dialog import CloudServicesDialog
 from kllm.ui.status_indicator import ModelStatusIndicator
 from kllm.ui.sidebar import Sidebar
 from kllm.ui.theme import breeze_icon, create_tool_button
@@ -108,6 +113,11 @@ class MainWindow(QMainWindow):
         self.ollama_models: List[Dict[str, Any]] = []
         self.llamafiles: List[Dict[str, Any]] = []
         self.llamafile_server_info: Dict[str, Any] = {"online": False, "models": []}
+        # Online services: models listed per service, the last error, and the workers listing them
+        self.cloud_models: Dict[str, List[Dict[str, Any]]] = {}
+        self.cloud_errors: Dict[str, str] = {}
+        self._cloud_workers: Dict[str, CloudModelsWorker] = {}
+        self._retired_workers: set = set()
 
         self._stream_worker: ChatStreamWorker | None = None
         self._model_worker: ModelListWorker | None = None
@@ -213,6 +223,12 @@ class MainWindow(QMainWindow):
         )
         self.switch_llama_menu.aboutToShow.connect(self._fill_switch_menu)
 
+        models_menu.addSeparator()
+        cloud_act = QAction(breeze_icon("folder-cloud", "network-workgroup"), _("&Online Services..."), self)
+        cloud_act.setToolTip(_("Add an API key for Gemini, Cloudflare or an OpenAI-compatible service"))
+        cloud_act.triggered.connect(lambda: self._open_cloud_dialog())
+        models_menu.addAction(cloud_act)
+
         help_menu = menubar.addMenu(_("&Help"))
         about_act = QAction(breeze_icon("help-about"), _("&About KLLM"), self)
         about_act.triggered.connect(self._show_about)
@@ -245,6 +261,7 @@ class MainWindow(QMainWindow):
         self.provider_combo = QComboBox()
         self.provider_combo.addItem(breeze_icon("network-server"), "Ollama", "ollama")
         self.provider_combo.addItem(breeze_icon("system-run"), "Llamafile", "llamafile")
+        self._fill_cloud_providers()
         self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
         top_bar.addWidget(self.provider_combo)
 
@@ -425,6 +442,11 @@ class MainWindow(QMainWindow):
         self.toggle_params_act.blockSignals(False)
 
     def refresh_models(self):
+        provider = self.provider_combo.currentData() or ""
+        if cloud.is_cloud(provider):
+            self.cloud_models.pop(provider, None)
+            self.cloud_errors.pop(provider, None)
+            self._populate_model_combo()
         ollama_url = self.ollama_url_edit.text().strip() or "http://localhost:11434"
         llama_port = self.llama_port_spin.value()
         llama_url = f"http://127.0.0.1:{llama_port}"
@@ -463,7 +485,9 @@ class MainWindow(QMainWindow):
         target_model = self.active_conv.model or self.settings.get("last_model", "")
         selected_idx = 0
 
-        if not is_llama:
+        if cloud.is_cloud(provider):
+            selected_idx = self._fill_cloud_models(provider, target_model)
+        elif not is_llama:
             ico = breeze_icon("network-server")
             if not self.ollama_models:
                 self.model_combo.addItem(_("No Ollama models found"), "")
@@ -511,6 +535,13 @@ class MainWindow(QMainWindow):
 
     def _on_provider_changed(self):
         provider = self.provider_combo.currentData()
+        if provider == "__cloud__":
+            # "Add Online Service...": back to the engine in use, and the dialog opens
+            self.provider_combo.blockSignals(True)
+            self.provider_combo.setCurrentIndex(max(0, self.provider_combo.findData(self.active_conv.provider)))
+            self.provider_combo.blockSignals(False)
+            QTimer.singleShot(0, self._open_cloud_dialog)
+            return
         self.active_conv.provider = provider
         self.settings["last_provider"] = provider
         self._populate_model_combo()
@@ -530,6 +561,174 @@ class MainWindow(QMainWindow):
         if data:
             self.active_conv.model = data
             self.settings["last_model"] = data
+
+    # ------------------------------------------------------------ online services
+    def _fill_cloud_providers(self):
+        """Configured online services as engines, plus the entry that opens the Online Services dialog."""
+        combo = self.provider_combo
+        for index in range(combo.count() - 1, 1, -1):
+            combo.removeItem(index)
+        for name in cloud.configured(self.settings):
+            label = _("OpenAI-compatible") if name == "openai" else cloud.SERVICES[name].name
+            combo.addItem(breeze_icon("folder-cloud", "network-workgroup"), label, name)
+        combo.addItem(breeze_icon("list-add"), _("Add Online Service..."), "__cloud__")
+
+    def _cloud_model(self, provider: str, model_id: str) -> Dict[str, Any] | None:
+        return next((m for m in self.cloud_models.get(provider, []) if m["id"] == model_id), None)
+
+    def _fill_cloud_models(self, provider: str, target: str) -> int:
+        """Items of the model list for an online service; returns the index to select."""
+        models = self.cloud_models.get(provider)
+        if models is None:
+            if provider in self.cloud_errors:
+                self.model_combo.addItem(breeze_icon("dialog-error"), _("Could not list the models"), "")
+                self.model_combo.setItemData(0, self.cloud_errors[provider], Qt.ItemDataRole.ToolTipRole)
+            else:
+                self.model_combo.addItem(_("Loading models..."), "")
+                self._load_cloud_models(provider)
+            return 0
+        if not models:
+            self.model_combo.addItem(_("This service has no models for this key"), "")
+            return 0
+        chat_icon = breeze_icon("folder-cloud", "network-workgroup")
+        image_icon = breeze_icon("image-x-generic")
+        selected = 0
+        for m in models:
+            if m["kind"] == "image":
+                label = _("{model} — creates images").format(model=m["label"])
+            else:
+                label = m["label"] + (f" ({_('vision')})" if m.get("vision") and provider == "cloudflare" else "")
+            self.model_combo.addItem(image_icon if m["kind"] == "image" else chat_icon, label, m["id"])
+            self.model_combo.setItemData(self.model_combo.count() - 1, m["id"], Qt.ItemDataRole.ToolTipRole)
+            if m["id"] == target:
+                selected = self.model_combo.count() - 1
+        return selected
+
+    def _load_cloud_models(self, provider: str):
+        worker = self._cloud_workers.get(provider)
+        if worker and worker.isRunning():
+            return
+        worker = CloudModelsWorker(provider, self.settings)
+        worker.loaded.connect(self._on_cloud_models)
+        worker.failed.connect(self._on_cloud_failed)
+        self._cloud_workers[provider] = worker
+        worker.start()
+
+    def _on_cloud_models(self, provider: str, models: list):
+        self.cloud_models[provider] = models
+        self.cloud_errors.pop(provider, None)
+        if self.provider_combo.currentData() == provider:
+            self._populate_model_combo()
+
+    def _on_cloud_failed(self, provider: str, message: str):
+        self.cloud_errors[provider] = message
+        if self.provider_combo.currentData() == provider:
+            self._populate_model_combo()
+            self.statusBar().showMessage(message, 8000)
+
+    def _open_cloud_dialog(self, current: str = ""):
+        provider = self.provider_combo.currentData() or ""
+        dialog = CloudServicesDialog(self.settings, self, current or (provider if cloud.is_cloud(provider) else ""))
+        dialog.services_changed.connect(self._on_services_changed)
+        dialog.exec()
+
+    def _on_services_changed(self, provider: str, models: list):
+        if models:
+            self.cloud_models[provider] = models
+            self.cloud_errors.pop(provider, None)
+        else:
+            self.cloud_models.pop(provider, None)
+            self.cloud_errors.pop(provider, None)
+        current = self.provider_combo.currentData()
+        self.provider_combo.blockSignals(True)
+        self._fill_cloud_providers()
+        # A service just set up becomes the engine; a removed one gives way to Ollama
+        target = provider if models else (current if self.provider_combo.findData(current) >= 0 else "ollama")
+        self.provider_combo.setCurrentIndex(max(0, self.provider_combo.findData(target)))
+        self.provider_combo.blockSignals(False)
+        self._on_provider_changed()
+
+    def _show_generation_error(self, model: str, message: str):
+        msg = ChatMessage(role="assistant", content=f"> **{_('Error:')}** {message}", model=model)
+        self.active_conv.messages.append(msg)
+        self.chat_view.add_message(msg, is_last_assistant=True)
+        self._save_all()
+
+    @staticmethod
+    def _pictures_dir() -> str:
+        base = _xdg_user_dir("XDG_PICTURES_DIR") or os.path.expanduser("~/Pictures")
+        return os.path.join(base, "KLLM")
+
+    def _start_image(self, provider: str, values: Dict[str, str], model: Dict[str, Any]):
+        """Create an image with an online image model, from the last message (and its pictures)."""
+        last_user = next((m for m in reversed(self.active_conv.messages) if m.role == "user"), None)
+        prompt = (last_user.content if last_user else "").strip()
+        images = [{"mime": a.get("mime", "image/png"), "data": a["data"]}
+                  for a in (last_user.attachments if last_user else []) if a.get("kind") == "image" and a.get("data")]
+        if provider == "gemini" and model.get("api") == "gemini" and not images:
+            # Gemini image models edit pictures: "now make the sky purple" changes the last image created here
+            previous = next((a for m in reversed(self.active_conv.messages) for a in reversed(m.attachments)
+                             if a.get("generated") and a.get("path") and os.path.exists(a["path"])), None)
+            if previous:
+                with open(previous["path"], "rb") as fh:
+                    images = [{"mime": previous.get("mime", "image/png"), "data": base64.b64encode(fh.read()).decode()}]
+
+        assistant_msg = ChatMessage(role="assistant", content="", model=model["id"])
+        self.active_conv.messages.append(assistant_msg)
+        self._active_card = self.chat_view.add_message(assistant_msg, is_last_assistant=True)
+        self._stream_buffer = ""
+        self._thinking_buffer = ""
+        self._gen_provider = provider
+        self._gen_phase = "image"
+        self._gen_start = time.monotonic()
+        self._gen_first_t = 0.0
+        self._gen_chunks = 0
+        self._gen_cold_start = False
+
+        self._stream_worker = ImageWorker(provider, values, model, prompt, images)
+        self._stream_worker.done.connect(self._on_image_done)
+        self._stream_worker.error.connect(self._on_stream_error)
+        self._stream_worker.start()
+        self._set_generating(True)
+        self._active_card.start_activity(self._activity_text())
+        self._activity_timer.start()
+
+    def _on_image_done(self, images: list, text: str):
+        if not self._generating:
+            return
+        self._activity_timer.stop()
+        folder = self._pictures_dir()
+        saved: List[Dict[str, Any]] = []
+        try:
+            os.makedirs(folder, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            for index, img in enumerate(images):
+                mime = img.get("mime", "image/png")
+                ext = {"image/jpeg": "jpg", "image/webp": "webp"}.get(mime, "png")
+                name = f"kllm-{stamp}{f'-{index + 1}' if len(images) > 1 else ''}.{ext}"
+                path = os.path.join(folder, name)
+                data = base64.b64decode(img["data"])
+                with open(path, "wb") as fh:
+                    fh.write(data)
+                saved.append({"name": name, "kind": "image", "mime": mime, "path": path, "bytes": len(data),
+                              "generated": True})
+        except (OSError, ValueError) as e:
+            self._on_stream_error(_("Could not save the image: {error}").format(error=e))
+            return
+        secs = time.monotonic() - self._gen_start
+        if self._active_card:
+            msg = self._active_card.message
+            msg.attachments = saved
+            msg.duration_ms = round(secs * 1000)
+            self._active_card.stop_activity()
+            self._active_card.set_content(text)
+            self._active_card.set_generated_images(saved)
+            self.chat_view.scroll_to_bottom()
+        self.active_conv.updated_at = datetime.now().isoformat(timespec="seconds")
+        self._set_generating(False)
+        self._save_all()
+        self.statusBar().showMessage(
+            _("Image created in {secs} s and saved in {folder}").format(secs=f"{secs:.0f}", folder=folder), 8000)
 
     # ------------------------------------------------------------ llamafile
     def _selected_llamafile_path(self) -> str:
@@ -629,6 +828,8 @@ class MainWindow(QMainWindow):
         """"toggle", "always" or "none" for the selected model."""
         provider = self.provider_combo.currentData()
         model = self.model_combo.currentData() or ""
+        if cloud.is_cloud(provider):
+            return "none"
         if provider == "ollama":
             info = next((m for m in self.ollama_models if m["name"] == model), {})
             return "toggle" if "thinking" in (info.get("capabilities") or []) else "none"
@@ -703,6 +904,9 @@ class MainWindow(QMainWindow):
             return
         provider = self.provider_combo.currentData() or "ollama"
         model = self.model_combo.currentData() or ""
+        if cloud.is_cloud(provider):
+            self._update_indicator()
+            return
         self._status_worker = StatusWorker(provider, self._ollama_url(), model, self._llamafile_url())
         self._status_worker.status_ready.connect(self._on_status_ready)
         self._status_worker.finished.connect(self._on_status_worker_done)
@@ -744,7 +948,9 @@ class MainWindow(QMainWindow):
         provider = self.provider_combo.currentData() or "ollama"
         model = self.model_combo.currentData() or ""
         if self._generating:
-            if self._gen_phase == "waiting" and self._gen_cold_start:
+            if self._gen_phase == "image":
+                ind.set_state("busy", _("Creating the image..."))
+            elif self._gen_phase == "waiting" and self._gen_cold_start:
                 ind.set_state("loading", _("Loading model into memory..."))
             elif self._gen_phase == "thinking":
                 ind.set_state("busy", _("Thinking..."))
@@ -752,6 +958,20 @@ class MainWindow(QMainWindow):
                 ind.set_state("busy", _("Writing..."))
             else:
                 ind.set_state("busy", _("Reading the prompt..."))
+            return
+
+        if cloud.is_cloud(provider):
+            service = cloud.SERVICES[provider].name
+            if provider in self.cloud_errors:
+                ind.set_state("offline", _("Service error"), self.cloud_errors[provider])
+            elif provider not in self.cloud_models:
+                ind.set_state("loading", _("Connecting..."), _("Listing the models of {service}.").format(service=service))
+            elif not model:
+                ind.set_state("stopped", _("No model"))
+            else:
+                kind = (self._cloud_model(provider, model) or {}).get("kind")
+                tip = _("{service}: {model}. Messages go to the internet.").format(service=service, model=model)
+                ind.set_state("ready", _("Online, creates images") if kind == "image" else _("Online"), tip)
             return
 
         if provider == "ollama":
@@ -898,6 +1118,9 @@ class MainWindow(QMainWindow):
         self.attach_bar.setVisible(bool(self._pending_attachments))
 
     def _model_lacks_vision(self, provider: str, model: str) -> bool:
+        if cloud.is_cloud(provider):
+            info = self._cloud_model(provider, model) or {}
+            return info.get("kind") == "chat" and not info.get("vision")
         if provider != "ollama":
             return False
         info = next((m for m in self.ollama_models if m["name"] == model), None)
@@ -1026,6 +1249,18 @@ class MainWindow(QMainWindow):
         return min(limit, ((needed + 1023) // 1024) * 1024)
 
     def _start_generation(self, provider: str, model_data: str):
+        url, headers = "", {}
+        if cloud.is_cloud(provider):
+            values = cloud.credentials(provider, self.settings)
+            if not values:
+                self._show_generation_error(model_data, _("No key found for {service}. Open Models > Online Services.")
+                                            .format(service=cloud.SERVICES[provider].name))
+                return
+            info = self._cloud_model(provider, model_data) or {}
+            if info.get("kind") == "image":
+                self._start_image(provider, values, info)
+                return
+            url, headers = cloud.chat_endpoint(provider, values)
         display_model = (
             model_data.removeprefix("server:")
             if model_data.startswith("server:")
@@ -1050,7 +1285,7 @@ class MainWindow(QMainWindow):
         self._thinking_buffer = ""
         self._pending_render = False
 
-        base_url = self._ollama_url() if provider == "ollama" else self._llamafile_url()
+        base_url = url or (self._ollama_url() if provider == "ollama" else self._llamafile_url())
 
         self._gen_provider = provider
         self._gen_phase = "waiting"
@@ -1069,6 +1304,8 @@ class MainWindow(QMainWindow):
             max_tokens=self.active_conv.max_tokens,
             num_ctx=num_ctx,
             think=self._think_enabled() if self._thinking_mode() == "toggle" else None,
+            url=url,
+            headers=headers,
         )
         self._stream_worker.token_received.connect(self._on_token)
         self._stream_worker.thinking_received.connect(self._on_thinking)
@@ -1082,6 +1319,8 @@ class MainWindow(QMainWindow):
 
     def _activity_text(self) -> str:
         secs = int(time.monotonic() - self._gen_start)
+        if self._gen_phase == "image":
+            return _("Creating the image... {secs} s").format(secs=secs)
         if self._gen_phase == "thinking":
             return _("Thinking... {secs} s").format(secs=secs)
         if self._gen_cold_start:
@@ -1093,7 +1332,7 @@ class MainWindow(QMainWindow):
     def _update_activity(self):
         if not self._active_card:
             return
-        if self._gen_phase in ("waiting", "thinking"):
+        if self._gen_phase in ("waiting", "thinking", "image"):
             self._active_card.set_activity_text(self._activity_text())
         if self._gen_first_t and self._gen_chunks > 1:
             elapsed = max(time.monotonic() - self._gen_first_t, 0.001)
@@ -1200,6 +1439,11 @@ class MainWindow(QMainWindow):
     def _stop_streaming(self):
         if self._stream_worker and self._stream_worker.isRunning():
             self._stream_worker.abort()
+            # Kept alive until it really ends: a new message replaces _stream_worker, and a QThread destroyed while
+            # it runs (an image request takes up to minutes) would close the app
+            worker = self._stream_worker
+            self._retired_workers.add(worker)
+            worker.finished.connect(lambda: self._retired_workers.discard(worker))
             self._render_timer.stop()
             self._activity_timer.stop()
             if self._active_card:

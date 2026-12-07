@@ -3,10 +3,11 @@
 Chat timeline view with Breeze-styled message cards and Pygments code highlighting.
 """
 import math
+import os
 import time
 from typing import Any, Dict, List
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPalette, QTextCursor, QTextDocument
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPalette, QPixmap, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -299,6 +300,32 @@ class ThinkingPanel(QWidget):
         self.view.setVisible(checked)
 
 
+class GeneratedImage(QLabel):
+    """A picture an image model created; a click opens it in the image viewer."""
+
+    MAX_SIDE = 420
+
+    def __init__(self, path: str, parent=None):
+        super().__init__(parent)
+        self.path = path
+        pixmap = QPixmap(path)
+        if pixmap.isNull():
+            self.setText(_("Image not found: {path}").format(path=path))
+            return
+        ratio = self.devicePixelRatioF() or 1.0
+        scaled = pixmap.scaled(QSize(self.MAX_SIDE, self.MAX_SIDE) * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+                               Qt.TransformationMode.SmoothTransformation)
+        scaled.setDevicePixelRatio(ratio)
+        self.setPixmap(scaled)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(_("Click to open {path}").format(path=path))
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and os.path.exists(self.path):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(self.path))
+        super().mousePressEvent(event)
+
+
 class MessageCard(QFrame):
     regenerate_requested = Signal()
 
@@ -413,18 +440,41 @@ class MessageCard(QFrame):
         self._segments: list = [("text", None, self.browser)]
         layout.addWidget(self.body)
 
-        if self.message.attachments:
+        # Images an online model created: shown in the answer itself
+        self.images_box = QWidget()
+        self.images_layout = QHBoxLayout(self.images_box)
+        self.images_layout.setContentsMargins(0, 0, 0, 0)
+        self.images_layout.setSpacing(8)
+        self.images_box.setVisible(False)
+        layout.addWidget(self.images_box)
+        generated = [a for a in self.message.attachments if a.get("generated") and a.get("path")]
+        if generated:
+            self.set_generated_images(generated)
+
+        sent = [a for a in self.message.attachments if not (a.get("generated") and a.get("path"))]
+        if sent:
             chips = QHBoxLayout()
             chips.setSpacing(6)
-            for att in self.message.attachments:
+            for att in sent:
                 chips.addWidget(AttachmentChip(att))
             chips.addStretch()
             layout.addLayout(chips)
 
+    def set_generated_images(self, attachments: List[Dict[str, Any]]):
+        while self.images_layout.count():
+            item = self.images_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for att in attachments:
+            self.images_layout.addWidget(GeneratedImage(att["path"]))
+        self.images_layout.addStretch()
+        self.images_box.setVisible(bool(attachments))
+        self.body.setVisible(bool(self._raw_text) or not attachments)
+
     def set_content(self, text: str):
         self._raw_text = text
         self.message.content = text
-        self.body.setVisible(bool(text) or self.activity.isHidden())
+        self.body.setVisible(bool(text) or (self.activity.isHidden() and self.images_box.isHidden()))
         dark = is_dark_theme()
         self._show_segments(split_plot_blocks(text), dark)
         blocks = extract_code_blocks(text)

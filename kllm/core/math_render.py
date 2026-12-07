@@ -65,6 +65,18 @@ def _rows(latex: str) -> list:
     return [row.replace("&", "") for row in re.split(r"\\\\", match.group(2)) if row.strip()]
 
 
+def _draw(mathtext, prop, latex: str, color: str, dpi: int):
+    """PNG of the formula with a transparent background (math_to_image paints it white)."""
+    from matplotlib.figure import Figure
+
+    width, height, depth = mathtext.MathTextParser("path").parse(latex, dpi=72, prop=prop)[:3]
+    fig = Figure(figsize=(width / 72.0, height / 72.0))
+    fig.text(0, depth / height, latex, fontproperties=prop, color=color)
+    buffer = io.BytesIO()
+    fig.savefig(buffer, dpi=dpi, format="png", transparent=True)
+    return buffer.getvalue()
+
+
 def _png_size(data: bytes) -> Tuple[int, int]:
     width, height = struct.unpack(">II", data[16:24])
     return width, height
@@ -81,13 +93,11 @@ def render_image(latex: str, color: str, size_pt: float) -> Optional[str]:
     if not engine:
         return None
     mathtext, font = engine
-    buffer = io.BytesIO()
     try:
-        mathtext.math_to_image(f"${_clean(latex)}$", buffer, prop=font(size=size_pt), dpi=96 * _SCALE, format="png", color=color)
+        data = _draw(mathtext, font(size=size_pt), f"${_clean(latex)}$", color, 96 * _SCALE)
     except Exception:  # noqa: BLE001 - mathtext raises ValueError and parser errors for unknown LaTeX
         _FAILED.add(key)
         return None
-    data = buffer.getvalue()
     width, height = _png_size(data)
     if len(_IMAGES) >= MAX_CACHE:
         _IMAGES.pop(next(iter(_IMAGES)))

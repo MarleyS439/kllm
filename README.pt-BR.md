@@ -19,7 +19,7 @@
 
 ---
 
-O **KLLM** é um cliente de chat nativo do **KDE Plasma** (**Python / PySide6 / Breeze**) para modelos de IA locais servidos pelo **[Ollama](https://ollama.com)** ou por um **[llamafile](https://github.com/Mozilla-Ocho/llamafile)**. As respostas aparecem enquanto são escritas, o código vem destacado e pronto para copiar, e suas conversas ficam salvas apenas no seu computador.
+O **KLLM** é um cliente de chat nativo do **KDE Plasma** (**Python / PySide6 / Breeze**) para modelos de IA locais servidos pelo **[Ollama](https://ollama.com)** ou por um **[llamafile](https://github.com/Mozilla-Ocho/llamafile)** e, se você quiser, modelos online do Gemini, do Cloudflare Workers AI ou de qualquer API compatível com a OpenAI. As respostas aparecem enquanto são escritas, o código vem destacado e pronto para copiar, e suas conversas ficam salvas apenas no seu computador.
 
 A interface segue o idioma do sistema: **inglês** ou **português do Brasil**.
 
@@ -60,9 +60,10 @@ Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositór
 
 ## Recursos
 
-1. **Dois motores**
+1. **Motores**
    * *Ollama:* lista os modelos instalados com tamanho, número de parâmetros e se raciocinam ou enxergam imagens, e recebe as respostas em streaming pela API do Ollama (padrão `http://localhost:11434`, configurável).
    * *Llamafile:* encontra arquivos `*.llamafile` na sua pasta pessoal, na pasta de Downloads (também quando ela tem nome traduzido, como `Downloads` ou `Baixados`), em `~/Applications`, `~/.llamafile`, `~/llamafile` e `~/models` (até um nível de subpasta), ou qualquer arquivo adicionado em **Adicionar Llamafile**. **Iniciar** sobe o servidor na porta escolhida e o KLLM espera o modelo terminar de carregar. Um llamafile que já esteja rodando nessa porta também é detectado. Em sistemas onde o Wine assume executáveis no formato do Windows, o KLLM inicia o llamafile pelo carregador APE ou pelo `/bin/sh`. Escolha outro llamafile e **Trocar** (ou **Modelos → Trocar Llamafile**) para o atual e inicia o novo; llamafiles mais novos (0.10 em diante) também funcionam.
+   * *Serviços online:* **Modelos → Serviços Online** (ou **Adicionar Serviço Online** na lista de motores) configura o **Gemini**, o **Cloudflare Workers AI** ou uma API **compatível com a OpenAI** (OpenAI, OpenRouter, Groq, um LM Studio local...). Cole uma chave ou use a que o assistente [Kepler](https://github.com/MarleyS439/kepler) já guardou: as chaves ficam no **KWallet**, nunca num arquivo, e cada uma é testada antes de ser guardada. O serviço passa a aparecer como motor, com seus modelos de conversa e de **imagem**: os modelos de imagem do Gemini (que também editam a imagem anexada ou a última que criaram) e o Imagen, o FLUX e o Stable Diffusion do Cloudflare e as imagens da OpenAI. As imagens aparecem na resposta e ficam salvas em `~/Imagens/KLLM`; um clique as abre.
    * Um indicador ao lado da lista de modelos mostra sempre se o modelo está offline, carregando, carregado na memória ou respondendo.
 2. **Chat**
    * As respostas aparecem enquanto são escritas; **Parar** interrompe e **Regenerar** pede de novo a última resposta. Enquanto você espera, a resposta mostra o que o modelo está fazendo: carregando na memória, lendo o prompt, pensando ou escrevendo.
@@ -90,13 +91,13 @@ Opções (depois de `| bash -s --`, ou com `./install.sh` a partir do repositór
 
 ## Uso
 
-Abra o **KLLM** pelo menu de aplicativos (ou execute `kllm`). Escolha **Ollama** ou **Llamafile** como motor, selecione um modelo e digite sua mensagem. Com um llamafile, clique antes em **Iniciar** e espere a luz de status ao lado do modelo ficar verde.
+Abra o **KLLM** pelo menu de aplicativos (ou execute `kllm`). Escolha **Ollama**, **Llamafile** ou um serviço online como motor, selecione um modelo e digite sua mensagem. Com um modelo de imagem, a mensagem descreve a imagem a criar. Com um llamafile, clique antes em **Iniciar** e espere a luz de status ao lado do modelo ficar verde.
 
 O botão de engrenagem (`Ctrl+P`) abre os parâmetros do modelo: endereço do Ollama, porta do llamafile, temperatura, máximo de tokens e prompt de sistema.
 
 ## Privacidade
 
-* O KLLM não tem telemetria, conta nem serviço na nuvem. Ele só se comunica com o endereço do Ollama definido nos parâmetros (por padrão, neste computador) e com o servidor do llamafile em `127.0.0.1`.
+* O KLLM não tem telemetria nem conta. Ele só se comunica com o endereço do Ollama definido nos parâmetros (por padrão, neste computador), com o servidor do llamafile em `127.0.0.1` e, apenas quando você escolhe um deles como motor, com o serviço online configurado: aí suas mensagens e anexos vão para esse serviço.
 * As conversas ficam em `~/.local/share/kllm/conversations.json` e as configurações em `~/.config/kllm/settings.json` (ou em `$XDG_DATA_HOME` e `$XDG_CONFIG_HOME`, quando definidos). Só o seu usuário consegue ler esses arquivos. As configurações de versões anteriores à 1.0.0, guardadas em `~/.local/share/kllm/settings.json`, são movidas automaticamente para `~/.config/kllm`.
 * A desinstalação mantém esses arquivos. Para apagá-los: `rm -r ~/.local/share/kllm ~/.config/kllm`.
 
