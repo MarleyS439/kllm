@@ -39,7 +39,7 @@
     navCompat: "Requisitos",
     navInstall: "Instalar",
     navApps: "Mais apps",
-    heroKicker: "Chat de IA local · Ollama e llamafile",
+    heroKicker: "Chat de IA local · Ollama e llamafile · v1.1.0",
     heroTitle: "Converse com modelos de IA que rodam no seu próprio computador, direto do KDE Plasma",
     heroLead: "O KLLM é um cliente de chat nativo do Plasma para modelos locais servidos pelo Ollama ou por um llamafile e, quando você quiser, para modelos online do Gemini, do Cloudflare Workers AI ou de qualquer API compatível com a OpenAI, inclusive os de imagem. As respostas aparecem enquanto são escritas, o código vem destacado e pronto para copiar, e suas conversas ficam salvas apenas no seu computador. Sem conta e sem telemetria.",
     ctaInstall: "Instalar",
