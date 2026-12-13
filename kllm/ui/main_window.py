@@ -161,6 +161,11 @@ class MainWindow(QMainWindow):
         self._render_timer.setInterval(45)
         self._render_timer.timeout.connect(self._flush_stream_render)
 
+        self._layout_save_timer = QTimer(self)
+        self._layout_save_timer.setSingleShot(True)
+        self._layout_save_timer.setInterval(500)
+        self._layout_save_timer.timeout.connect(self._save_settings)
+
         self._init_ui()
         self._load_conversation(self.active_conv)
         self.refresh_models()
@@ -234,11 +239,15 @@ class MainWindow(QMainWindow):
         about_act.triggered.connect(self._show_about)
         help_menu.addAction(about_act)
 
-        # Main Splitter
+        # Main splitter: drag the divider to adjust the chat list and workspace widths.
         self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.main_splitter.setObjectName("mainSplitter")
+        self.main_splitter.setHandleWidth(8)
+        self.main_splitter.setChildrenCollapsible(False)
 
         # Left: Sidebar
         self.sidebar = Sidebar()
+        self.sidebar.setMinimumWidth(180)
         self.sidebar.set_conversations(self.conversations, self.active_conv.id)
         self.sidebar.conversation_selected.connect(self._on_conv_selected)
         self.sidebar.new_conversation_requested.connect(self._new_conversation)
@@ -422,8 +431,20 @@ class MainWindow(QMainWindow):
         comp_layout.addLayout(comp_actions)
         ws_layout.addWidget(composer_frame)
 
+        workspace.setMinimumWidth(420)
         self.main_splitter.addWidget(workspace)
-        self.main_splitter.setSizes([240, 1080])
+        try:
+            saved_sidebar_width = int(self.settings.get("sidebar_width", 240))
+        except (TypeError, ValueError):
+            saved_sidebar_width = 240
+        max_sidebar_width = max(180, self.width() - 420)
+        sidebar_width = min(max(saved_sidebar_width, 180), max_sidebar_width)
+        self.main_splitter.setSizes([sidebar_width, max(420, self.width() - sidebar_width)])
+        handle = self.main_splitter.handle(1)
+        handle.setCursor(Qt.CursorShape.SplitHCursor)
+        handle.setToolTip(_("Drag to resize the chat list and conversation area"))
+        handle.setAccessibleName(_("Chat list and conversation area divider"))
+        self.main_splitter.splitterMoved.connect(self._on_splitter_moved)
         self.setCentralWidget(self.main_splitter)
 
         self.statusBar().showMessage(_("Ready"))
@@ -1068,7 +1089,16 @@ class MainWindow(QMainWindow):
         self.active_conv.max_tokens = self.max_tokens_spin.value()
         self._save_all()
 
+    def _on_splitter_moved(self, position: int, _index: int):
+        """Debounces persistence of the user's chat-list width."""
+        if position > 0:
+            self.settings["sidebar_width"] = position
+            self._layout_save_timer.start()
+
     def _save_settings(self):
+        sizes = self.main_splitter.sizes()
+        if sizes and sizes[0] > 0:
+            self.settings["sidebar_width"] = sizes[0]
         self.settings["ollama_url"] = self.ollama_url_edit.text().strip() or "http://localhost:11434"
         self.settings["llamafile_port"] = self.llama_port_spin.value()
         self.settings["llamafile_url"] = f"http://127.0.0.1:{self.llama_port_spin.value()}"

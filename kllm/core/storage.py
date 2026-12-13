@@ -23,6 +23,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "last_model": "",
     "temperature": 0.7,
     "max_tokens": 4096,
+    "sidebar_width": 240,
 }
 
 

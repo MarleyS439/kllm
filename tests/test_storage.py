@@ -65,10 +65,13 @@ class StorageTest(unittest.TestCase):
     def test_settings_defaults_and_merge(self):
         settings = storage.StorageManager.load_settings()
         self.assertEqual(settings["ollama_url"], "http://localhost:11434")
+        self.assertEqual(settings["sidebar_width"], 240)
         settings["ollama_url"] = "http://127.0.0.1:11434"
+        settings["sidebar_width"] = 320
         storage.StorageManager.save_settings(settings)
         again = storage.StorageManager.load_settings()
         self.assertEqual(again["ollama_url"], "http://127.0.0.1:11434")
+        self.assertEqual(again["sidebar_width"], 320)
         self.assertEqual(again["llamafile_port"], 8080)
 
     def test_legacy_settings_are_migrated(self):
