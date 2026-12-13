@@ -18,9 +18,15 @@ from kllm.i18n import _
 
 
 # A fence opens at the start of a line (indentation allowed) and may carry a
-# language tag plus extra words ("```python title=x"); it closes on its own line.
-_FENCE_OPEN = r"^(?P<indent>[ \t]*)```[ \t]*(?P<lang>[\w+\-#.]*)[^\n`]*\n"
-CODE_BLOCK_RE = re.compile(_FENCE_OPEN + r"(?P<code>.*?)^[ \t]*```[ \t]*$", re.DOTALL | re.MULTILINE)
+# language tag plus extra words ("``python title=x"); it closes on its own line.
+# Opening and closing fences use three backticks. The closing fence must be at
+# least three and may appear with trailing whitespace, but must not be confused
+# with the three backticks embedded in a code line.
+_FENCE_OPEN = r"^(?P<indent>[ \t]*)```[ \t]*(?P<lang>[\w+\-#.]*)[^\n]*\n"
+CODE_BLOCK_RE = re.compile(
+    _FENCE_OPEN + r"(?P<code>.*?)^[ \t]*```[ \t]*$",
+    re.DOTALL | re.MULTILINE,
+)
 UNCLOSED_BLOCK_RE = re.compile(_FENCE_OPEN + r"(?P<code>.*)\Z", re.DOTALL | re.MULTILINE)
 
 # Lexers that Pygments' own guess may return; anything else it guesses for a

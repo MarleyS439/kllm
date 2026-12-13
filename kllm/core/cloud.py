@@ -52,6 +52,8 @@ SERVICES: Dict[str, Service] = {
                           {"account": "CLOUDFLARE_ACCOUNT_ID", "token": "CLOUDFLARE_API_TOKEN"}),
     "openai": Service("openai", "OpenAI-compatible", ("base_url", "key"), "https://platform.openai.com/api-keys",
                       "api-openai", "key", {"key": "OPENAI_API_KEY"}),
+    "ollama-api": Service("ollama-api", "Ollama API", ("base_url",), "https://ollama.com/download",
+                          "", "key", {}),
 }
 
 # Read once per session: KWallet may ask for its password
@@ -63,6 +65,14 @@ class CloudError(RuntimeError):
 
 
 def is_cloud(provider: str) -> bool:
+    """Indicates whether `provider` is configurable through the API services dialog.
+
+    Args:
+        `provider`: Identificador do provedor selecionado.
+
+    Returns:
+        `True` para Gemini, Cloudflare, OpenAI-compatible e Ollama API.
+    """
     return provider in SERVICES
 
 
@@ -103,8 +113,19 @@ def kepler_has(name: str) -> bool:
 
 
 def credentials(name: str, settings: Dict[str, Any]) -> Optional[Dict[str, str]]:
-    """Credentials for the service: environment, Kepler's entry (when chosen) or KLLM's own entry."""
+    """Returns credentials/configuration for `name` in the current session.
+
+    Args:
+        `name`: Service identifier in `SERVICES`.
+        `settings`: Persisted KLLM settings.
+
+    Returns:
+        Credentials/configuration, or `None` when the service is not configured.
+    """
     service = SERVICES[name]
+    if name == "ollama-api":
+        base = (settings.get("cloud", {}).get(name) or {}).get("base_url")
+        return {"base_url": (base or "http://localhost:11434").rstrip("/")} if base else None
     found = _from_env(service)
     if found:
         return _with_base(name, found, settings)
@@ -139,7 +160,22 @@ def configured(settings: Dict[str, Any]) -> List[str]:
 
 
 def save(name: str, values: Dict[str, str], settings: Dict[str, Any]) -> None:
-    """Store KLLM's own credentials in KWallet (the base URL goes to the settings). Raises wallet.WalletError."""
+    """Saves credentials in KWallet or configures Ollama API without a secret.
+
+    Args:
+        `name`: Service identifier.
+        `values`: Fields shown in the service dialog.
+        `settings`: Persisted settings updated under `cloud`.
+
+    Raises:
+        `wallet.WalletError`: When KWallet does not confirm a secret.
+    """
+    if name == "ollama-api":
+        base = (values.get("base_url") or "http://localhost:11434").strip().rstrip("/")
+        settings.setdefault("cloud", {})[name] = {"source": "kllm", "base_url": base}
+        _cache[name] = {"base_url": base}
+        return
+
     secret = {k: v.strip() for k, v in values.items() if k != "base_url"}
     wallet.write(name, json.dumps(secret))
     try:
@@ -167,6 +203,8 @@ def forget(name: str, settings: Dict[str, Any]) -> None:
     """Stop using the service; KLLM's own key is deleted from KWallet (Kepler's stays)."""
     entry = settings.get("cloud", {}).pop(name, None) or {}
     _cache.pop(name, None)
+    if name == "ollama-api":
+        return
     if entry.get("source") == "kllm":
         wallet.remove(name)
 
@@ -270,6 +308,30 @@ def _cloudflare_models(values: Dict[str, str]) -> List[Dict[str, Any]]:
     return sorted(models, key=lambda m: (m["kind"] != "chat", m["label"]))
 
 
+def _ollama_api_models(values: Dict[str, str]) -> List[Dict[str, Any]]:
+    base = (values.get("base_url") or "http://localhost:11434").rstrip("/")
+    data = _get(f"{base}/api/tags", {}, "Ollama API")
+    models = []
+    for item in data.get("models", []) or []:
+        model_id = item.get("name") or item.get("model", "")
+        if not model_id:
+            continue
+        details = item.get("details") or {}
+        capabilities = item.get("capabilities") or []
+        thinking = "thinking" in capabilities
+        vision = "vision" in capabilities
+        label = model_id
+        models.append({
+            "id": model_id,
+            "label": label,
+            "kind": "chat",
+            "vision": vision,
+            "thinking": thinking,
+            "api": "ollama",
+        })
+    return sorted(models, key=lambda m: m["id"])
+
+
 def _openai_models(values: Dict[str, str]) -> List[Dict[str, Any]]:
     data = _get(f"{values['base_url']}/models", {"Authorization": f"Bearer {values['key']}"}, "API")
     models = []
@@ -283,19 +345,41 @@ def _openai_models(values: Dict[str, str]) -> List[Dict[str, Any]]:
 
 
 def list_models(name: str, values: Dict[str, str]) -> List[Dict[str, Any]]:
-    """[{"id", "label", "kind": "chat" | "image", "vision", "api"}]. Raises CloudError (also proves the key works)."""
-    return {"gemini": _gemini_models, "cloudflare": _cloudflare_models, "openai": _openai_models}[name](values)
+    """Lists available models and verifies that the service/API responds.
+
+    Args:
+        `name`: Identifier in `SERVICES`.
+        `values`: Credentials or configured address.
+
+    Returns:
+        A list with `id`, `label`, `kind`, `vision` and extra metadata.
+
+    Raises:
+        `CloudError`: When credentials are refused or the server fails.
+    """
+    return {
+        "gemini": _gemini_models,
+        "cloudflare": _cloudflare_models,
+        "openai": _openai_models,
+        "ollama-api": _ollama_api_models,
+    }[name](values)
 
 
 # ------------------------------------------------------------------ chat
 
 def chat_endpoint(name: str, values: Dict[str, str]) -> Tuple[str, Dict[str, str]]:
-    """URL and headers of the OpenAI-compatible chat completions endpoint."""
+    """Returns the chat endpoint URL and headers for `name`.
+
+    Ollama API uses `/api/chat`; other services use their compatible endpoints.
+    """
     if name == "gemini":
         return f"{GEMINI_API}/openai/chat/completions", {"Authorization": f"Bearer {values['key']}"}
     if name == "cloudflare":
         base = CLOUDFLARE_API.format(account=values["account"])
         return f"{base}/ai/v1/chat/completions", {"Authorization": f"Bearer {values['token']}"}
+    if name == "ollama-api":
+        base = (values.get("base_url") or "http://localhost:11434").rstrip("/")
+        return f"{base}/api/chat", {}
     return f"{values['base_url']}/chat/completions", {"Authorization": f"Bearer {values['key']}"}
 
 

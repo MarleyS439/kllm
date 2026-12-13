@@ -597,7 +597,9 @@ class MainWindow(QMainWindow):
             if m["kind"] == "image":
                 label = _("{model} — creates images").format(model=m["label"])
             else:
-                label = m["label"] + (f" ({_('vision')})" if m.get("vision") and provider == "cloudflare" else "")
+                label = m["label"] + (
+                    f" ({_('vision')})" if m.get("vision") and provider in ("cloudflare", "ollama-api") else ""
+                )
             self.model_combo.addItem(image_icon if m["kind"] == "image" else chat_icon, label, m["id"])
             self.model_combo.setItemData(self.model_combo.count() - 1, m["id"], Qt.ItemDataRole.ToolTipRole)
             if m["id"] == target:
@@ -828,6 +830,9 @@ class MainWindow(QMainWindow):
         """"toggle", "always" or "none" for the selected model."""
         provider = self.provider_combo.currentData()
         model = self.model_combo.currentData() or ""
+        if provider == "ollama-api":
+            model_info = self._cloud_model(provider, model) or {}
+            return "toggle" if model_info.get("thinking") else "none"
         if cloud.is_cloud(provider):
             return "none"
         if provider == "ollama":

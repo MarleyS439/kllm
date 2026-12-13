@@ -86,6 +86,8 @@ def _http_error_message(resp) -> str:
 
 
 class ChatStreamWorker(QThread):
+    """Executa chat em streaming pela API Ollama nativa ou OpenAI-compatible."""
+
     token_received = Signal(str)
     thinking_received = Signal(str)
     finished_stats = Signal(dict)
@@ -125,7 +127,7 @@ class ChatStreamWorker(QThread):
     def run(self):
         start_t = time.monotonic()
         try:
-            if self.provider == "ollama":
+            if self.provider in ("ollama", "ollama-api"):
                 stats = self._run_ollama(start_t)
             else:
                 stats = self._run_openai_compat(start_t)

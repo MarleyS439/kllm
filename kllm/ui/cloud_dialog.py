@@ -60,6 +60,8 @@ def _descriptions() -> Dict[str, str]:
                         "<a href=\"{url}\">the Cloudflare dashboard</a>."),
         "openai": _("OpenAI or any service with the same API: OpenRouter, Groq, Together, DeepSeek, a local "
                     "LM Studio or vLLM... Set the API address and the key. <a href=\"{url}\">OpenAI keys</a>."),
+        "ollama-api": _("A remote or custom Ollama server through its native API. Set the server address, then "
+                        "KLLM lists the installed models. <a href=\"{url}\">Get Ollama</a>."),
     }
 
 
@@ -68,6 +70,8 @@ def _field_labels() -> Dict[str, str]:
 
 
 class _ServicePage(QWidget):
+    """Configuration page for a service, with fields and testing before saving."""
+
     def __init__(self, dialog: "CloudServicesDialog", name: str):
         super().__init__()
         self.dialog = dialog
@@ -94,7 +98,8 @@ class _ServicePage(QWidget):
                 edit.setPlaceholderText(_("Paste it here; it is stored in KWallet, never in a file"))
             elif field == "base_url":
                 entry = dialog.settings.get("cloud", {}).get(name) or {}
-                edit.setText(entry.get("base_url") or cloud.OPENAI_API)
+                default = "http://localhost:11434" if name == "ollama-api" else cloud.OPENAI_API
+                edit.setText(entry.get("base_url") or default)
             elif field == "account":
                 edit.setPlaceholderText(_("32 letters and digits, shown on the Workers AI page"))
             self.edits[field] = edit
