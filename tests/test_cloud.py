@@ -70,6 +70,17 @@ class CredentialsTest(unittest.TestCase):
         self.assertEqual(values, {"key": "sk-secret-000000", "base_url": "https://openrouter.ai/api/v1"})
         self.assertEqual(cloud.chat_endpoint("openai", values)[0], "https://openrouter.ai/api/v1/chat/completions")
 
+    def test_ollama_api_uses_address_without_wallet_secret(self):
+        settings = {}
+        cloud.save("ollama-api", {"base_url": "http://ollama.local:11434/"}, settings)
+        self.assertEqual(settings["cloud"]["ollama-api"], {
+            "source": "kllm", "base_url": "http://ollama.local:11434"
+        })
+        self.assertEqual(cloud.credentials("ollama-api", settings), {
+            "base_url": "http://ollama.local:11434"
+        })
+        self.assertIn("ollama-api", cloud.configured(settings))
+
     def test_not_configured(self):
         self.assertIsNone(cloud.credentials("gemini", {}))
         self.assertEqual(cloud.configured({}), [])
@@ -93,6 +104,22 @@ class ModelsTest(unittest.TestCase):
         self.assertEqual((by_id["gemini-2.5-flash-image"]["kind"], by_id["gemini-2.5-flash-image"]["api"]), ("image", "gemini"))
         self.assertEqual(by_id["imagen-4.0-generate-001"]["api"], "imagen")
         self.assertEqual(models[0]["id"], "gemini-3.5-flash")
+
+    def test_ollama_api_models_and_native_chat_endpoint(self):
+        payload = {"models": [
+            {"name": "llava:latest", "capabilities": ["vision"]},
+            {"name": "qwen3:8b", "capabilities": ["thinking"]},
+        ]}
+        with mock.patch.object(cloud.requests, "get", return_value=FakeResponse(payload=payload)) as get:
+            models = cloud.list_models("ollama-api", {"base_url": "http://ollama.local:11434/"})
+        self.assertEqual(get.call_args.args[0], "http://ollama.local:11434/api/tags")
+        by_id = {m["id"]: m for m in models}
+        self.assertEqual(by_id["llava:latest"]["kind"], "chat")
+        self.assertTrue(by_id["llava:latest"]["vision"])
+        self.assertTrue(by_id["qwen3:8b"]["thinking"])
+        url, headers = cloud.chat_endpoint("ollama-api", {"base_url": "http://ollama.local:11434/"})
+        self.assertEqual(url, "http://ollama.local:11434/api/chat")
+        self.assertEqual(headers, {})
 
     def test_cloudflare_tasks(self):
         def fake_get(url, headers, timeout):
@@ -154,6 +181,25 @@ class ImagesTest(unittest.TestCase):
 
 
 class CloudChatTest(unittest.TestCase):
+    def test_ollama_api_native_chat(self):
+        from kllm.core.workers import ChatStreamWorker
+
+        worker = ChatStreamWorker(
+            "ollama-api", "http://ollama.local:11434", "llava:latest",
+            [{"role": "user", "content": "hi"}],
+        )
+        tokens = []
+        worker.token_received.connect(tokens.append)
+        lines = [
+            json.dumps({"message": {"content": "Hello"}, "done": True,
+                       "eval_count": 2, "prompt_eval_count": 5, "eval_duration": 1_000_000_000}),
+        ]
+        with mock.patch("kllm.core.workers.requests.post", return_value=FakeResponse(lines=lines)) as post:
+            stats = worker._run_ollama(0.0)
+        self.assertEqual(post.call_args.args[0], "http://ollama.local:11434/api/chat")
+        self.assertEqual("".join(tokens), "Hello")
+        self.assertEqual(stats["eval_count"], 2)
+
     def test_online_chat_sends_key_and_no_local_options(self):
         from kllm.core.workers import ChatStreamWorker
 
