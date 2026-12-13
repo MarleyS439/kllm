@@ -242,7 +242,11 @@ class MainWindow(QMainWindow):
         # Main splitter: drag the divider to adjust the chat list and workspace widths.
         self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
         self.main_splitter.setObjectName("mainSplitter")
-        self.main_splitter.setHandleWidth(8)
+        self.main_splitter.setHandleWidth(5)
+        self.main_splitter.setStyleSheet(
+            "QSplitter#mainSplitter::handle { background: transparent; border: none; }"
+            "QSplitter#mainSplitter::handle:hover { background: palette(midlight); }"
+        )
         self.main_splitter.setChildrenCollapsible(False)
 
         # Left: Sidebar
@@ -262,44 +266,52 @@ class MainWindow(QMainWindow):
         ws_layout.setContentsMargins(6, 6, 6, 6)
         ws_layout.setSpacing(6)
 
-        # Top Bar: Provider, Model, Llamafile controls, Preset, Settings
-        top_bar = QHBoxLayout()
-        top_bar.setSpacing(6)
+        # Keep selectors on their own row so narrow windows do not crush their icons/text.
+        top_bar = QVBoxLayout()
+        top_bar.setSpacing(4)
 
-        top_bar.addWidget(QLabel(_("Engine:")))
+        selector_row = QHBoxLayout()
+        selector_row.setSpacing(6)
+        selector_row.addWidget(QLabel(_("Engine:")))
         self.provider_combo = QComboBox()
         self.provider_combo.addItem(breeze_icon("network-server"), "Ollama", "ollama")
         self.provider_combo.addItem(breeze_icon("system-run"), "Llamafile", "llamafile")
         self._fill_cloud_providers()
+        self.provider_combo.setMinimumWidth(105)
         self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
-        top_bar.addWidget(self.provider_combo)
+        selector_row.addWidget(self.provider_combo)
 
-        top_bar.addWidget(QLabel(_("Model:")))
+        selector_row.addWidget(QLabel(_("Model:")))
         self.model_combo = QComboBox()
-        self.model_combo.setMinimumWidth(240)
+        self.model_combo.setMinimumWidth(120)
+        self.model_combo.setMinimumContentsLength(8)
+        self.model_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
-        top_bar.addWidget(self.model_combo, stretch=1)
+        selector_row.addWidget(self.model_combo, stretch=1)
 
         self.refresh_btn = create_tool_button("view-refresh", _("Refresh model list (F5)"))
         self.refresh_btn.clicked.connect(self.refresh_models)
-        top_bar.addWidget(self.refresh_btn)
+        selector_row.addWidget(self.refresh_btn)
+        top_bar.addLayout(selector_row)
 
-        self.status_indicator = ModelStatusIndicator()
-        top_bar.addWidget(self.status_indicator)
+        options_row = QHBoxLayout()
+        options_row.setSpacing(6)
 
         self.llama_start_btn = create_tool_button(
             "system-run", _("Start the selected Llamafile server"), text=_("Start")
         )
         self.llama_start_btn.clicked.connect(self._toggle_llamafile_server)
         self.llama_start_btn.setVisible(False)
-        top_bar.addWidget(self.llama_start_btn)
+        options_row.addWidget(self.llama_start_btn)
 
         self.llama_add_btn = create_tool_button(
             "document-open", _("Add a .llamafile from this computer")
         )
         self.llama_add_btn.clicked.connect(self._pick_llamafile)
         self.llama_add_btn.setVisible(False)
-        top_bar.addWidget(self.llama_add_btn)
+        options_row.addWidget(self.llama_add_btn)
 
         self.think_btn = create_tool_button(
             "games-hint",
@@ -310,22 +322,32 @@ class MainWindow(QMainWindow):
         )
         self.think_btn.toggled.connect(self._on_think_toggled)
         self.think_btn.setVisible(False)
-        top_bar.addWidget(self.think_btn)
+        options_row.addWidget(self.think_btn)
 
-        top_bar.addWidget(QLabel(_("Profile:")))
+        self.status_indicator = ModelStatusIndicator()
+        self.status_indicator.setMinimumWidth(100)
+        options_row.addWidget(self.status_indicator)
+        options_row.addStretch(1)
+
+        options_row.addWidget(QLabel(_("Profile:")))
         self.preset_combo = QComboBox()
+        self.preset_combo.setMinimumWidth(110)
+        self.preset_combo.setMinimumContentsLength(8)
+        self.preset_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
         for preset_id, name, _prompt in SYSTEM_PRESETS:
             self.preset_combo.addItem(_(name), preset_id)
         self.preset_combo.addItem(_("Custom"), "")
         self.preset_combo.currentIndexChanged.connect(self._on_preset_changed)
-        top_bar.addWidget(self.preset_combo)
+        options_row.addWidget(self.preset_combo, stretch=1)
 
         self.config_btn = create_tool_button(
             "configure", _("Model parameters and connections (Ctrl+P)"), checkable=True
         )
         self.config_btn.toggled.connect(self._toggle_params_drawer)
-        top_bar.addWidget(self.config_btn)
-
+        options_row.addWidget(self.config_btn)
+        top_bar.addLayout(options_row)
         ws_layout.addLayout(top_bar)
 
         # Collapsible Parameters Drawer
